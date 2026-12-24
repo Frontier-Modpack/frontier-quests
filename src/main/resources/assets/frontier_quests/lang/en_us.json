@@ -171,7 +171,7 @@
   "frontier_quests.gui.abandon.title": "Abandon this quest?",
   "frontier_quests.gui.abandon.message": "You lose its progress, and %s will offer it to you again.",
   "frontier_quests.gui.other": "Other",
-  "frontier_quests.gui.part.road": "Dustwater",
+  "frontier_quests.gui.part.road": "Main road",
   "frontier_quests.gui.part.work": "Work",
   "frontier_quests.gui.part.trades": "Trades",
   "frontier_quests.gui.part.other_work": "Other work",
