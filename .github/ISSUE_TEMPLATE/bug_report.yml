@@ -1,0 +1,55 @@
+name: Bug report
+description: Something in Frontier Quests is broken or does not work as it should
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you saw, and what you expected instead. Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can I make it happen?
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See ...
+    validations:
+      required: true
+  - type: input
+    id: mod_version
+    attributes:
+      label: Frontier Quests version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: neoforge_version
+    attributes:
+      label: NeoForge version
+      placeholder: "21.1.268"
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it happen?
+      options:
+        - Singleplayer
+        - Dedicated server
+        - LAN world
+    validations:
+      required: true
+  - type: textarea
+    id: mods
+    attributes:
+      label: Quest file and other mods
+      description: If it is about one quest, paste its JSON and what /fq validate says. Add the mods that may be involved.
+  - type: input
+    id: log
+    attributes:
+      label: Log or crash report
+      description: Upload logs/latest.log (or the file in crash-reports) to https://mclo.gs and paste the link here. Needed for crashes.
