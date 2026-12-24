@@ -1,0 +1,169 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+
+version = mod_version
+group = mod_group_id
+base { archivesName = mod_id }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    // Mods without an official Maven come from Modrinth, at the exact versions of the modpack.
+    exclusiveContent {
+        forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
+    maven {
+        url = 'https://maven.terraformersmc.com/'
+        content { includeGroup 'dev.emi' }
+    }
+}
+
+sourceSets.main.resources {
+    srcDir('src/generated/resources')
+    exclude('**/*.bbmodel')   // BlockBench project files
+    exclude('src/generated/**/.cache')
+}
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
+neoForge {
+    version = project.neo_version
+    parchment {
+        mappingsVersion = project.parchment_mappings_version
+        minecraftVersion = project.parchment_minecraft_version
+    }
+    runs {
+        client {
+            client()
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+        server {
+            server()
+            programArgument '--nogui'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+        // Runs every game test of this mod, then exits (non-zero when a required test fails).
+        gameTestServer {
+            type = 'gameTestServer'
+            sourceSet = sourceSets.gametest
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+        configureEach {
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            logLevel = org.slf4j.event.Level.INFO
+        }
+    }
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+            sourceSet(sourceSets.gametest)
+        }
+    }
+}
+neoForge.addModdingDependenciesTo(sourceSets.gametest)
+
+configurations {
+    localRuntime
+    runtimeClasspath.extendsFrom localRuntime
+    // Mods that the runs (and the game tests) load from run/mods, as in the modpack.
+    runMods { transitive = false }
+    // Jars whose nested libraries (META-INF/jarjar, META-INF/jars) are compiled against.
+    nestedSource { transitive = false }
+}
+
+// A pack mod from Modrinth's Maven, by the project and version ids of pack/mods/<name>.pw.toml.
+ext.modrinth = { String name ->
+    "maven.modrinth:${project.property("mr_${name}_project")}:${project.property("mr_${name}_version")}"
+}
+
+// Nested libraries (for example Flywheel and Ponder inside Create),
+// unpacked once, at any depth, from the jars of the nestedSource configuration.
+def nestedDir = layout.buildDirectory.dir('nested-libs')
+def extractNested = tasks.register('extractNestedLibs') {
+    def sources = configurations.nestedSource
+    inputs.files(sources)
+    outputs.dir(nestedDir)
+    doLast {
+        def out = nestedDir.get().asFile
+        out.deleteDir()
+        out.mkdirs()
+        def walk
+        walk = { byte[] bytes ->
+            new java.util.zip.ZipInputStream(new ByteArrayInputStream(bytes)).withCloseable { zip ->
+                def entry
+                while ((entry = zip.nextEntry) != null) {
+                    if (!entry.directory && entry.name.endsWith('.jar')
+                            && (entry.name.startsWith('META-INF/jarjar/') || entry.name.startsWith('META-INF/jars/'))) {
+                        byte[] data = zip.readAllBytes()
+                        new File(out, entry.name.tokenize('/').last()).bytes = data
+                        walk(data)
+                    }
+                }
+            }
+        }
+        sources.files.each { walk(it.bytes) }
+    }
+}
+ext.nestedLibs = { List<String> patterns ->
+    files({ fileTree(nestedDir) { include patterns } }).builtBy(extractNested)
+}
+
+// run/mods holds exactly the runMods jars (plus the other Frontier mods, added by the module).
+def syncRunMods = tasks.register('syncRunMods', Sync) {
+    from(configurations.runMods)
+    into(file('run/mods'))
+}
+ext.syncRunMods = syncRunMods
+// Mod settings of the modpack that the runs rely on (run-config/), written over the generated defaults.
+def syncRunConfig = tasks.register('syncRunConfig', Copy) {
+    from(rootProject.file('run-config'))
+    into(file('run/config'))
+}
+// Every game test run starts from a fresh world.
+def freshTestWorld = tasks.register('freshTestWorld', Delete) {
+    delete file('run/world')
+}
+tasks.matching { it.name ==~ /run[A-Z].*/ }.configureEach { dependsOn syncRunMods, syncRunConfig }
+tasks.matching { it.name == 'runGameTestServer' }.configureEach { dependsOn freshTestWorld }
+
+def generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+    def replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version            : neo_version,
+            loader_version_range   : loader_version_range,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+    ]
+    inputs.properties replaceProperties
+    expand replaceProperties
+    from 'src/main/templates'
+    into 'build/generated/sources/modMetadata'
+}
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+// LICENSE travels inside every jar.
+tasks.named('jar', Jar) {
+    from(rootProject.file('LICENSE')) { into 'META-INF' }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+// Frontier Quests (frontier_quests): the quest engine. Needs no other Frontier mod.
+dependencies {
+    // EMI (compat classes, loaded only with EMI): compiled against, never bundled.
+    compileOnly modrinth('emi')
+    runMods modrinth('architectury_api')
+}

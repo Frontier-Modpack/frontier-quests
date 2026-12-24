@@ -1,0 +1,13 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "frontier_quests:font/together.png",
+      "height": 9,
+      "ascent": 8,
+      "chars": [
+        "\ue100"
+      ]
+    }
+  ]
+}

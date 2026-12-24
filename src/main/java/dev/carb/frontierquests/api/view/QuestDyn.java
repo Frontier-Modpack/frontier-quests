@@ -1,0 +1,136 @@
+package dev.carb.frontierquests.api.view;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import dev.carb.frontierquests.api.quest.QuestStatus;
+
+public record QuestDyn(QuestStatus status, int completions, long repeatWait, boolean pinned, long[] progress,
+                       List<String> waiting, List<String> contributors, long lastDay, boolean mission,
+                       List<QuestAnswer> answers, List<QuestNeed> needs) {
+    public static final long NEVER = -1;
+
+    public QuestDyn(QuestStatus status, int completions, long repeatWait, boolean pinned, long[] progress,
+                    List<String> waiting, List<String> contributors, long lastDay, boolean mission, List<QuestAnswer> answers) {
+        this(status, completions, repeatWait, pinned, progress, waiting, contributors, lastDay, mission, answers, List.of());
+    }
+
+    public QuestDyn(QuestStatus status, int completions, long repeatWait, boolean pinned, long[] progress,
+                    List<String> waiting, List<String> contributors, long lastDay, boolean mission) {
+        this(status, completions, repeatWait, pinned, progress, waiting, contributors, lastDay, mission, List.of());
+    }
+
+    public QuestDyn(QuestStatus status, int completions, long repeatWait, boolean pinned, long[] progress,
+                    List<String> waiting, List<String> contributors, long lastDay) {
+        this(status, completions, repeatWait, pinned, progress, waiting, contributors, lastDay, false);
+    }
+
+    public QuestDyn(QuestStatus status, int completions, long repeatWait, boolean pinned, long[] progress,
+                    List<String> waiting, List<String> contributors) {
+        this(status, completions, repeatWait, pinned, progress, waiting, contributors, -1);
+    }
+
+    public QuestDyn(QuestStatus status, int completions, long repeatWait, boolean pinned, long[] progress, List<String> waiting) {
+        this(status, completions, repeatWait, pinned, progress, waiting, List.of());
+    }
+
+    public QuestDyn(QuestStatus status, int completions, long repeatWait, boolean pinned, long[] progress) {
+        this(status, completions, repeatWait, pinned, progress, List.of());
+    }
+
+    public static final StreamCodec<RegistryFriendlyByteBuf, QuestDyn> CODEC = StreamCodec.of(
+            (buf, d) -> {
+                buf.writeByte(d.status.ordinal());
+                buf.writeVarInt(d.completions);
+                buf.writeVarLong(d.repeatWait + 1);
+                buf.writeBoolean(d.pinned);
+                buf.writeVarInt(d.progress.length);
+                for (long p : d.progress)
+                    buf.writeVarLong(p);
+                buf.writeVarInt(d.waiting.size());
+                for (String name : d.waiting)
+                    buf.writeUtf(name, 64);
+                buf.writeVarInt(d.contributors.size());
+                for (String name : d.contributors) buf.writeUtf(name, 128);
+                buf.writeVarLong(d.lastDay + 1);
+                buf.writeBoolean(d.mission);
+                buf.writeVarInt(d.answers.size());
+                for (QuestAnswer answer : d.answers)
+                    QuestAnswer.CODEC.encode(buf, answer);
+                buf.writeVarInt(d.needs.size());
+                for (QuestNeed need : d.needs)
+                    QuestNeed.CODEC.encode(buf, need);
+            },
+            buf -> {
+                QuestStatus status = QuestStatus.values()[Math.min(buf.readByte(), QuestStatus.values().length - 1)];
+                int completions = buf.readVarInt();
+                long wait = buf.readVarLong() - 1;
+                boolean pinned = buf.readBoolean();
+                long[] progress = new long[Math.min(buf.readVarInt(), 256)];
+                for (int i = 0; i < progress.length; i++)
+                    progress[i] = buf.readVarLong();
+                List<String> waiting = new ArrayList<>();
+                for (int i = Math.min(buf.readVarInt(), 64); i > 0; i--)
+                    waiting.add(buf.readUtf(64));
+                List<String> contributors = new ArrayList<>();
+                for (int i = Math.min(buf.readVarInt(), 3); i > 0; i--) contributors.add(buf.readUtf(128));
+                long lastDay = buf.readVarLong() - 1;
+                boolean mission = buf.readBoolean();
+                List<QuestAnswer> answers = new ArrayList<>();
+                for (int i = Math.min(buf.readVarInt(), 64); i > 0; i--)
+                    answers.add(QuestAnswer.CODEC.decode(buf));
+                List<QuestNeed> needs = new ArrayList<>();
+                for (int i = Math.min(buf.readVarInt(), 256); i > 0; i--)
+                    needs.add(QuestNeed.CODEC.decode(buf));
+                return new QuestDyn(status, completions, wait, pinned, progress, List.copyOf(waiting), List.copyOf(contributors),
+                        lastDay, mission, List.copyOf(answers), List.copyOf(needs));
+            });
+
+    public QuestAnswer answer(int task) {
+        for (QuestAnswer answer : answers)
+            if (answer.task() == task)
+                return answer;
+        return null;
+    }
+
+    public List<QuestNeed> needs(int task) {
+        if (needs.isEmpty())
+            return List.of();
+        List<QuestNeed> out = new ArrayList<>();
+        for (QuestNeed need : needs)
+            if (need.task() == task)
+                out.add(need);
+        return out;
+    }
+
+    public long progress(int task) {
+        return task >= 0 && task < progress.length ? progress[task] : 0;
+    }
+
+    private static int waitClass(long wait) {
+        return wait < 0 ? -1 : wait == 0 ? 0 : 1;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof QuestDyn d && status == d.status && completions == d.completions && pinned == d.pinned
+                && waitClass(repeatWait) == waitClass(d.repeatWait) && Arrays.equals(progress, d.progress)
+                && waiting.equals(d.waiting) && contributors.equals(d.contributors) && mission == d.mission
+                && answers.equals(d.answers) && needs.equals(d.needs);
+    }
+
+    @Override
+    public int hashCode() {
+        return 31 * (31 * (31 * (31 * (31 * status.hashCode() + completions) + (pinned ? 1 : 0)) + waitClass(repeatWait))
+                + Arrays.hashCode(progress)) + waiting.hashCode() + 31 * contributors.hashCode() + (mission ? 7 : 0) + 17 * answers.hashCode() + 13 * needs.hashCode();
+    }
+
+    @Override
+    public String toString() {
+        return "QuestDyn[" + status + ", completions=" + completions + ", wait=" + repeatWait + ", pinned=" + pinned
+                + ", progress=" + Arrays.toString(progress) + ", waiting=" + waiting + (mission ? ", mission" : "") + "]";
+    }
+}

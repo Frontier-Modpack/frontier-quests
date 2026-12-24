@@ -1,0 +1,29 @@
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+issueTrackerURL="https://github.com/Frontier-Modpack/frontier-quests/issues"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+logoFile="frontier_quests_logo.png"
+authors="Carb"
+displayURL="https://github.com/Frontier-Modpack/frontier-quests"
+description='''
+The quest engine of the Frontier Rails modpack: quests given by townsfolk, accepted and tracked for each player, written as datapack files. Made to be played with the Frontier Rails modpack.
+'''
+
+[[dependencies.${mod_id}]]
+    modId="neoforge"
+    type="required"
+    versionRange="[${neo_version},)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    type="required"
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"

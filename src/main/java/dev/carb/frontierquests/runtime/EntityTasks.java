@@ -1,0 +1,84 @@
+package dev.carb.frontierquests.runtime;
+
+import dev.carb.frontierquests.api.match.Area;
+import dev.carb.frontierquests.progress.QuestStates;
+import dev.carb.frontierquests.api.quest.Quest;
+import dev.carb.frontierquests.api.task.EntityAtTask;
+import java.util.Collection;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
+import org.jetbrains.annotations.Nullable;
+
+public final class EntityTasks {
+    private EntityTasks() {}
+
+    @Nullable
+    public static Long value(ServerPlayer player, UUID owner, Quest quest, int taskIndex) {
+        if (!(quest.tasks().get(taskIndex).def() instanceof EntityAtTask task))
+            return null;
+        ServerLevel level = player.server.getLevel(task.dimension());
+        if (level == null)
+            return 0L;
+        return matchingPlayer(level, task, candidates(player, owner, quest)) == null ? 0L : 1L;
+    }
+
+    public static void tick(MinecraftServer server, Collection<ServerPlayer> players, int tickCount) {
+        if (tickCount % 20 != 0)
+            return;
+        ActiveTasks index = QuestRuntime.index(server);
+        if (!index.has(EntityAtTask.TYPE))
+            return;
+        for (ActiveTasks.Entry entry : index.all(EntityAtTask.TYPE)) {
+            ServerPlayer fallback = online(entry.owner(), players);
+            if (fallback == null)
+                continue;
+            EntityAtTask task = (EntityAtTask) entry.def();
+            ServerLevel level = server.getLevel(task.dimension());
+            ServerPlayer matching = level == null ? null : matchingPlayer(level, task, candidates(fallback, entry.owner(), entry.quest()));
+            long value = matching == null ? 0L : 1L;
+            if (!QuestStates.setProgress(server, entry.owner(), entry.quest(), entry.task(), value))
+                continue;
+            Settling.settle(matching == null ? fallback : matching, entry.owner(), entry.quest(), false);
+        }
+    }
+
+    private static List<ServerPlayer> candidates(ServerPlayer player, UUID owner, Quest quest) {
+        return player.getUUID().equals(owner) ? List.of(player) : List.of();
+    }
+
+    @Nullable
+    private static ServerPlayer matchingPlayer(ServerLevel level, EntityAtTask task, List<ServerPlayer> players) {
+        if (players.isEmpty())
+            return null;
+        Area area = task.area();
+        AABB bounds = area.toAabb();
+        for (Entity entity : level.getEntities((Entity) null, bounds,
+                found -> area.contains(found.blockPosition()) && task.entity().matches(found.getType().builtInRegistryHolder()))) {
+            for (ServerPlayer player : players) {
+                boolean all = true;
+                for (var condition : task.conditions()) {
+                    if (!condition.test(entity, player)) {
+                        all = false;
+                        break;
+                    }
+                }
+                if (all)
+                    return player;
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static ServerPlayer online(UUID owner, Collection<ServerPlayer> players) {
+        for (ServerPlayer player : players)
+            if (player.getUUID().equals(owner))
+                return player;
+        return null;
+    }
+}

@@ -1,0 +1,1610 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Frontier Quests quest line",
+  "description": "One file data/<namespace>/frontier_quests/<line>.json. The file name is the line id.",
+  "type": "object",
+  "required": [
+    "title"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "line": {
+      "type": "string",
+      "description": "Optional; the file name wins."
+    },
+    "title": {
+      "type": "string"
+    },
+    "giver": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Default giver of the line's quests."
+    },
+    "quests": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/quest"
+      }
+    }
+  },
+  "$defs": {
+    "resourceLocation": {
+      "type": "string",
+      "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_./-]+$",
+      "description": "A namespaced id such as minecraft:stone. Without a namespace it is read as minecraft."
+    },
+    "blockPos": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      },
+      "minItems": 3,
+      "maxItems": 3,
+      "description": "[x, y, z]"
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "registryMatcher": {
+      "type": "string",
+      "pattern": "^#?([a-z0-9_.-]+:)?[a-z0-9_./-]+$",
+      "description": "A registry id (minecraft:oak_log) or a tag with a leading # (#minecraft:logs)."
+    },
+    "components": {
+      "type": "object",
+      "description": "A data component patch, as in the /give command: {\"minecraft:custom_name\": ...}. A key starting with ! removes a component."
+    },
+    "itemSpec": {
+      "description": "A concrete item: an id, or an object with an id and data components.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/resourceLocation"
+        },
+        {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/resourceLocation"
+            },
+            "components": {
+              "$ref": "#/$defs/components"
+            },
+            "count": {
+              "type": "integer",
+              "deprecated": true,
+              "description": "Ignored here: the count is a field of the task or reward that holds the item."
+            }
+          }
+        }
+      ]
+    },
+    "itemPredicate": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "type": "string"
+        }
+      },
+      "description": "A registered item predicate: its type id plus the type's own fields. Frontier Quests registers none; other mods do."
+    },
+    "itemMatcher": {
+      "description": "An item id, a #tag, or an object with id/#tag, components and predicates.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/registryMatcher"
+        },
+        {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/registryMatcher"
+            },
+            "components": {
+              "$ref": "#/$defs/components"
+            },
+            "predicates": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/itemPredicate"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "questIdList": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "condition": {
+      "description": "A test on an entity found by an entity_at task.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "enum": [
+                "tag",
+                "frontier_quests:tag"
+              ]
+            },
+            "tag": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "tag"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "pattern": "^(?!frontier_quests:)[a-z0-9_.-]+:[a-z0-9_./-]+$",
+              "description": "A type registered by another mod; its fields are not described here."
+            }
+          }
+        }
+      ]
+    },
+    "taskCommon": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Replaces the automatic description of the task."
+        },
+        "hud": {
+          "type": "string",
+          "description": "Very short line for the pinned list while this is the task to do."
+        },
+        "gives": {
+          "type": "object",
+          "required": [
+            "item"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "item": {
+              "$ref": "#/$defs/itemSpec"
+            },
+            "count": {
+              "$ref": "#/$defs/count"
+            }
+          }
+        },
+        "pooled": {
+          "type": "boolean",
+          "default": false
+        },
+        "per_colonist": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "startCommon": {
+      "type": "object",
+      "properties": {
+        "chance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 1
+        }
+      }
+    },
+    "task": {
+      "description": "One task: a type plus the type's fields, and the common task fields.",
+      "oneOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "join",
+                    "frontier_quests:join"
+                  ]
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "talk",
+                    "frontier_quests:talk"
+                  ]
+                },
+                "giver": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "giver"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "location",
+                    "frontier_quests:location"
+                  ]
+                },
+                "pos": {
+                  "$ref": "#/$defs/blockPos"
+                },
+                "radius": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 512,
+                  "default": 3
+                },
+                "dimension": {
+                  "type": "string",
+                  "default": "minecraft:overworld",
+                  "description": "A dimension id."
+                },
+                "time": {
+                  "enum": [
+                    "day",
+                    "night"
+                  ]
+                },
+                "after_town_change": {
+                  "$ref": "#/$defs/resourceLocation"
+                },
+                "everyone": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "fires": {
+                  "$ref": "#/$defs/resourceLocation"
+                }
+              },
+              "required": [
+                "type",
+                "pos"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "use_block",
+                    "frontier_quests:use_block"
+                  ]
+                },
+                "block": {
+                  "$ref": "#/$defs/registryMatcher"
+                },
+                "pos": {
+                  "$ref": "#/$defs/blockPos"
+                },
+                "item": {
+                  "$ref": "#/$defs/itemMatcher"
+                }
+              },
+              "required": [
+                "type",
+                "block"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "entity_at",
+                    "frontier_quests:entity_at"
+                  ]
+                },
+                "entity": {
+                  "$ref": "#/$defs/registryMatcher"
+                },
+                "from": {
+                  "$ref": "#/$defs/blockPos"
+                },
+                "to": {
+                  "$ref": "#/$defs/blockPos"
+                },
+                "pos": {
+                  "$ref": "#/$defs/blockPos"
+                },
+                "radius": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 512,
+                  "default": 3
+                },
+                "dimension": {
+                  "type": "string",
+                  "default": "minecraft:overworld",
+                  "description": "A dimension id."
+                },
+                "conditions": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/condition"
+                  }
+                }
+              },
+              "required": [
+                "type",
+                "entity"
+              ],
+              "anyOf": [
+                {
+                  "required": [
+                    "from",
+                    "to"
+                  ]
+                },
+                {
+                  "required": [
+                    "pos"
+                  ]
+                }
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "kill",
+                    "frontier_quests:kill"
+                  ]
+                },
+                "entity": {
+                  "$ref": "#/$defs/registryMatcher"
+                },
+                "count": {
+                  "$ref": "#/$defs/count"
+                },
+                "weapon": {
+                  "$ref": "#/$defs/itemMatcher"
+                }
+              },
+              "required": [
+                "type",
+                "entity"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "item",
+                    "frontier_quests:item"
+                  ]
+                },
+                "item": {
+                  "$ref": "#/$defs/itemMatcher"
+                },
+                "count": {
+                  "$ref": "#/$defs/count"
+                },
+                "consume": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "type",
+                "item"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "deliver",
+                    "frontier_quests:deliver"
+                  ]
+                },
+                "item": {
+                  "$ref": "#/$defs/itemMatcher"
+                },
+                "count": {
+                  "$ref": "#/$defs/count"
+                },
+                "consume": {
+                  "type": "boolean"
+                },
+                "predicates": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/itemPredicate"
+                  }
+                },
+                "giver": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "item"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "trigger",
+                    "frontier_quests:trigger"
+                  ]
+                },
+                "id": {
+                  "$ref": "#/$defs/resourceLocation"
+                }
+              },
+              "required": [
+                "type",
+                "id"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "counter",
+                    "frontier_quests:counter"
+                  ]
+                },
+                "id": {
+                  "$ref": "#/$defs/resourceLocation"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "scope": {
+                  "enum": [
+                    "global",
+                    "player",
+                    "world"
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "id",
+                "count"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "quests",
+                    "frontier_quests:quests"
+                  ]
+                },
+                "quests": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "type",
+                "quests"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "break_block",
+                    "frontier_quests:break_block"
+                  ]
+                },
+                "block": {
+                  "$ref": "#/$defs/registryMatcher"
+                },
+                "count": {
+                  "$ref": "#/$defs/count"
+                }
+              },
+              "required": [
+                "type",
+                "block"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "place_block",
+                    "frontier_quests:place_block"
+                  ]
+                },
+                "block": {
+                  "$ref": "#/$defs/registryMatcher"
+                },
+                "count": {
+                  "$ref": "#/$defs/count"
+                },
+                "pos": {
+                  "$ref": "#/$defs/blockPos"
+                },
+                "radius": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 512,
+                  "default": 3
+                },
+                "dimension": {
+                  "type": "string",
+                  "default": "minecraft:overworld",
+                  "description": "A dimension id."
+                }
+              },
+              "required": [
+                "type",
+                "block"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "craft",
+                    "frontier_quests:craft"
+                  ]
+                },
+                "item": {
+                  "$ref": "#/$defs/itemMatcher"
+                },
+                "count": {
+                  "$ref": "#/$defs/count"
+                }
+              },
+              "required": [
+                "type",
+                "item"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "region",
+                    "frontier_quests:region"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "id"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "buy",
+                    "frontier_quests:buy"
+                  ]
+                },
+                "shop": {
+                  "type": "string"
+                },
+                "item": {
+                  "$ref": "#/$defs/itemMatcher"
+                },
+                "count": {
+                  "$ref": "#/$defs/count"
+                }
+              },
+              "required": [
+                "type",
+                "item"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "sell",
+                    "frontier_quests:sell"
+                  ]
+                },
+                "shop": {
+                  "type": "string"
+                },
+                "item": {
+                  "$ref": "#/$defs/itemMatcher"
+                },
+                "count": {
+                  "$ref": "#/$defs/count"
+                }
+              },
+              "required": [
+                "type",
+                "item"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "checkmark",
+                    "frontier_quests:checkmark"
+                  ]
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "restore",
+                    "frontier_quests:restore"
+                  ]
+                },
+                "group": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9_]+$"
+                }
+              },
+              "required": [
+                "type",
+                "group"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "site",
+                    "frontier_quests:site"
+                  ]
+                },
+                "site": {
+                  "type": "string"
+                },
+                "stage": {
+                  "type": [
+                    "string",
+                    "integer"
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "site"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "requirements",
+                    "frontier_quests:requirements"
+                  ]
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "pattern": "^(?!frontier_quests:)[a-z0-9_.-]+:[a-z0-9_./-]+$",
+                  "description": "A type registered by another mod; its fields are not described here."
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "startTrigger": {
+      "description": "An event that gives the quest already accepted: a task definition (join, trigger, kill, use_block, location, item or requirements) plus a chance.",
+      "oneOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/startCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "join",
+                    "frontier_quests:join"
+                  ]
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/startCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "trigger",
+                    "frontier_quests:trigger"
+                  ]
+                },
+                "id": {
+                  "$ref": "#/$defs/resourceLocation"
+                }
+              },
+              "required": [
+                "type",
+                "id"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/startCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "kill",
+                    "frontier_quests:kill"
+                  ]
+                },
+                "entity": {
+                  "$ref": "#/$defs/registryMatcher"
+                },
+                "count": {
+                  "$ref": "#/$defs/count"
+                },
+                "weapon": {
+                  "$ref": "#/$defs/itemMatcher"
+                }
+              },
+              "required": [
+                "type",
+                "entity"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/startCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "use_block",
+                    "frontier_quests:use_block"
+                  ]
+                },
+                "block": {
+                  "$ref": "#/$defs/registryMatcher"
+                },
+                "pos": {
+                  "$ref": "#/$defs/blockPos"
+                },
+                "item": {
+                  "$ref": "#/$defs/itemMatcher"
+                }
+              },
+              "required": [
+                "type",
+                "block"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/startCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "location",
+                    "frontier_quests:location"
+                  ]
+                },
+                "pos": {
+                  "$ref": "#/$defs/blockPos"
+                },
+                "radius": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 512,
+                  "default": 3
+                },
+                "dimension": {
+                  "type": "string",
+                  "default": "minecraft:overworld",
+                  "description": "A dimension id."
+                },
+                "time": {
+                  "enum": [
+                    "day",
+                    "night"
+                  ]
+                },
+                "after_town_change": {
+                  "$ref": "#/$defs/resourceLocation"
+                },
+                "everyone": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "fires": {
+                  "$ref": "#/$defs/resourceLocation"
+                }
+              },
+              "required": [
+                "type",
+                "pos"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/startCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "item",
+                    "frontier_quests:item"
+                  ]
+                },
+                "item": {
+                  "$ref": "#/$defs/itemMatcher"
+                },
+                "count": {
+                  "$ref": "#/$defs/count"
+                },
+                "consume": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "type",
+                "item"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/startCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "requirements",
+                    "frontier_quests:requirements"
+                  ]
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/startCommon"
+            },
+            {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "pattern": "^(?!frontier_quests:)[a-z0-9_.-]+:[a-z0-9_./-]+$",
+                  "description": "A type registered by another mod; its fields are not described here."
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "reward": {
+      "description": "One reward: a type plus the type's fields.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "enum": [
+                "item",
+                "frontier_quests:item"
+              ]
+            },
+            "item": {
+              "$ref": "#/$defs/itemSpec"
+            },
+            "count": {
+              "$ref": "#/$defs/count"
+            }
+          },
+          "required": [
+            "type",
+            "item"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "enum": [
+                "xp",
+                "frontier_quests:xp"
+              ]
+            },
+            "amount": {
+              "$ref": "#/$defs/count"
+            },
+            "levels": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "required": [
+            "type",
+            "amount"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "enum": [
+                "loot_table",
+                "frontier_quests:loot_table"
+              ]
+            },
+            "table": {
+              "$ref": "#/$defs/resourceLocation"
+            }
+          },
+          "required": [
+            "type",
+            "table"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "enum": [
+                "command",
+                "frontier_quests:command"
+              ]
+            },
+            "command": {
+              "type": "string"
+            },
+            "as": {
+              "enum": [
+                "server",
+                "player"
+              ],
+              "default": "server"
+            }
+          },
+          "required": [
+            "type",
+            "command"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "enum": [
+                "unlock",
+                "frontier_quests:unlock"
+              ]
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/registryMatcher"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "items"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "enum": [
+                "trigger",
+                "frontier_quests:trigger"
+              ]
+            },
+            "id": {
+              "$ref": "#/$defs/resourceLocation"
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "enum": [
+                "quest",
+                "frontier_quests:quest"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z0-9_./-]+$"
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "pattern": "^(?!frontier_quests:)[a-z0-9_.-]+:[a-z0-9_./-]+$",
+              "description": "A type registered by another mod; its fields are not described here."
+            }
+          }
+        }
+      ]
+    },
+    "variant": {
+      "type": "object",
+      "required": [
+        "id",
+        "when"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "description": {
+          "type": "string"
+        },
+        "when": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "counter"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "counter": {
+                  "$ref": "#/$defs/resourceLocation"
+                },
+                "scope": {
+                  "enum": [
+                    "global",
+                    "player",
+                    "world"
+                  ],
+                  "default": "global"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "default": 1
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "quest"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "quest": {
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "drop": {
+      "type": "object",
+      "required": [
+        "entity",
+        "item"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "entity": {
+          "$ref": "#/$defs/registryMatcher"
+        },
+        "item": {
+          "$ref": "#/$defs/itemSpec"
+        },
+        "chance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 1
+        },
+        "count": {
+          "$ref": "#/$defs/count"
+        }
+      }
+    },
+    "repeat": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reset": {
+          "const": "daily"
+        },
+        "cooldown": {
+          "description": "After completion: 3d (game days), 6h (game hours) or a number of ticks.",
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "string",
+              "pattern": "^[0-9]+[dh]?$"
+            }
+          ]
+        },
+        "max": {
+          "$ref": "#/$defs/count"
+        }
+      }
+    },
+    "quest": {
+      "type": "object",
+      "required": [
+        "id",
+        "title"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_./-]+$",
+          "description": "Unique across the whole book, e.g. farmer/seed_hunting."
+        },
+        "title": {
+          "type": "string"
+        },
+        "subtitle": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string",
+          "description": "Text with markup tags (<hl>, <item:...>)."
+        },
+        "hud": {
+          "type": "string"
+        },
+        "icon": {
+          "$ref": "#/$defs/itemSpec"
+        },
+        "giver": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Giver id; null means no giver, whatever the line says."
+        },
+        "main": {
+          "type": "boolean",
+          "default": false
+        },
+        "pin": {
+          "enum": [
+            "auto",
+            "never"
+          ],
+          "default": "auto"
+        },
+        "requires": {
+          "$ref": "#/$defs/questIdList"
+        },
+        "requires_mode": {
+          "enum": [
+            "all",
+            "any"
+          ],
+          "default": "all"
+        },
+        "requires_any": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "excludes": {
+          "$ref": "#/$defs/questIdList"
+        },
+        "preview": {
+          "type": "boolean",
+          "default": false
+        },
+        "together": {
+          "type": "boolean",
+          "default": false
+        },
+        "event": {
+          "type": "boolean",
+          "default": false
+        },
+        "start": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/startTrigger"
+          }
+        },
+        "drops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/drop"
+          }
+        },
+        "tasks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/task"
+          }
+        },
+        "task_mode": {
+          "enum": [
+            "all",
+            "any",
+            "sequence",
+            "finale"
+          ],
+          "default": "all"
+        },
+        "on_accept": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reward"
+          }
+        },
+        "rewards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reward"
+          }
+        },
+        "pool_rewards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reward"
+          }
+        },
+        "repeat": {
+          "$ref": "#/$defs/repeat"
+        },
+        "deliver": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "consume": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        },
+        "variants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/variant"
+          }
+        },
+        "accept_at": {
+          "$ref": "#/$defs/resourceLocation"
+        },
+        "requires_change": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/resourceLocation"
+          }
+        }
+      }
+    }
+  }
+}
