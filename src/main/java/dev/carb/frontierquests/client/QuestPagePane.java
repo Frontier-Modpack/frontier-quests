@@ -269,7 +269,7 @@ public final class QuestPagePane implements dev.carb.frontierquests.api.client.u
             if (album != null)
                 return album;
         }
-        Component giver = giverKnown ? null : info.giver().map(ClientJournal::npc).orElse(null);
+        Component giver = giverKnown || info.giver().filter(ClientJournal::isNobody).isPresent() ? null : info.giver().map(ClientJournal::npc).orElse(null);
         return switch (dyn.status()) {
             case ACTIVE -> withDeadline(dyn, giver == null ? Component.translatable("frontier_quests.gui.status.active").withStyle(ChatFormatting.GREEN)
                     : Component.translatable("frontier_quests.gui.status.active_from", giver).withStyle(ChatFormatting.GREEN));
@@ -285,7 +285,10 @@ public final class QuestPagePane implements dev.carb.frontierquests.api.client.u
     private static Component albumStatus(QuestInfo info, QuestDyn dyn) {
         var page = ClientJournal.album().page(info.id());
         if (page != null) {
-            Component keeper = page.giver().isEmpty() ? Component.empty() : ClientJournal.npc(page.giver());
+            if (ClientJournal.isNobody(page.giver()))
+                return Component.translatable("frontier_quests.gui.album.status." + (page.full() ? "full" : page.shown() ? "shown" : "open") + ".nobody")
+                        .withStyle(page.full() ? ChatFormatting.GOLD : ChatFormatting.GREEN);
+            Component keeper = ClientJournal.npc(page.giver());
             if (page.full())
                 return Component.translatable("frontier_quests.gui.album.status.full", keeper).withStyle(ChatFormatting.GOLD);
             if (page.shown())

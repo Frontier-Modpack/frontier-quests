@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import dev.carb.frontierquests.api.view.JournalGivers;
+import dev.carb.frontierquests.quest.JournalGiver;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.item.ItemStack;
@@ -34,6 +36,7 @@ public final class ClientJournal {
     private static dev.carb.frontierquests.api.view.AlbumView album = dev.carb.frontierquests.api.view.AlbumView.NONE;
     private static dev.carb.frontierquests.api.view.TradesView trades = dev.carb.frontierquests.api.view.TradesView.NONE;
     private static dev.carb.frontierquests.api.view.HappeningsView happenings = dev.carb.frontierquests.api.view.HappeningsView.NONE;
+    private static JournalGivers journalGivers = JournalGivers.NONE;
     private static int version;
     private static JournalPackets.GatherWait gather;
     private static List<QuestView> cached;
@@ -139,6 +142,7 @@ public final class ClientJournal {
         sync.album().ifPresent(a -> album = a);
         sync.trades().ifPresent(t -> trades = t);
         sync.happenings().ifPresent(h -> happenings = h);
+        sync.journalGivers().ifPresent(g -> journalGivers = g);
         for (QuestRef ref : sync.refs())
             REFS.put(ref.id(), ref);
         changed();
@@ -171,6 +175,7 @@ public final class ClientJournal {
         album = dev.carb.frontierquests.api.view.AlbumView.NONE;
         trades = dev.carb.frontierquests.api.view.TradesView.NONE;
         happenings = dev.carb.frontierquests.api.view.HappeningsView.NONE;
+        journalGivers = JournalGivers.NONE;
         changed();
     }
 
@@ -242,6 +247,18 @@ public final class ClientJournal {
     @Nullable
     public static ResourceLocation giverSkin(String id) {
         return skins.get(id);
+    }
+
+    public static JournalGivers journalGivers() {
+        return journalGivers;
+    }
+
+    public static boolean isNobody(String giver) {
+        return giver.isEmpty() || giver.equals(JournalGiver.DEFAULT.id()) && journalGivers.has(giver);
+    }
+
+    public static ItemStack giverIcon(String id) {
+        return journalGivers.icons().getOrDefault(id, ItemStack.EMPTY);
     }
 
     public static Component npc(String id) {

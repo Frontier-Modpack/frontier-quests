@@ -7,6 +7,8 @@ import dev.carb.frontierquests.api.quest.ValidationIssue;
 import dev.carb.frontierquests.api.story.Chapter;
 import dev.carb.frontierquests.api.story.Mission;
 import dev.carb.frontierquests.api.story.Story;
+import dev.carb.frontierquests.api.Givers;
+import dev.carb.frontierquests.quest.JournalGiver;
 import dev.carb.frontierquests.quest.QuestBook;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -87,6 +89,9 @@ public final class StoryIndex {
             }
             goals.add(List.copyOf(chapterGoals));
         }
+        String journal = JournalGiver.DEFAULT.id();
+        if (book.givers().contains(journal) && Givers.inJournal(journal))
+            opensAt.putIfAbsent(journal, 0);
         for (int c = 0; c < chapters.size(); c++)
             for (Mission mission : chapters.get(c).missions())
                 for (String id : named(mission))

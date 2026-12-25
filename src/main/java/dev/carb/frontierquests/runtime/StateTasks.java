@@ -6,18 +6,29 @@ import dev.carb.frontierquests.progress.QuestStates;
 import dev.carb.frontierquests.api.quest.QuestStatus;
 import dev.carb.frontierquests.api.quest.Quest;
 import dev.carb.frontierquests.quest.Quests;
+import dev.carb.frontierquests.api.TaskType;
+import dev.carb.frontierquests.api.task.AdvancementTask;
+import dev.carb.frontierquests.api.task.BiomeTask;
 import dev.carb.frontierquests.api.task.CounterTask;
+import dev.carb.frontierquests.api.task.DimensionTask;
+import dev.carb.frontierquests.api.task.PlaceTask;
+import dev.carb.frontierquests.api.task.StatTask;
+import dev.carb.frontierquests.api.task.StructureTask;
 import dev.carb.frontierquests.api.task.EntityAtTask;
 import dev.carb.frontierquests.api.task.ItemTask;
 import dev.carb.frontierquests.api.task.QuestsTask;
 import dev.carb.frontierquests.api.task.RegionTask;
 import dev.carb.frontierquests.api.task.RestoreTask;
 import dev.carb.frontierquests.api.task.SiteTask;
+import java.util.List;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.Nullable;
 
 final class StateTasks {
+    static final List<TaskType<?>> PLACES = List.of(BiomeTask.TYPE, StructureTask.TYPE, DimensionTask.TYPE);
+
     private StateTasks() {}
 
     @Nullable
@@ -40,7 +51,17 @@ final class StateTasks {
             return EntityTasks.value(player, owner, quest, task);
         if (def instanceof RegionTask region)
             return Math.max(QuestStates.progress(player.server, owner, quest, task), WorldActionTasks.regionValue(player, region.id()));
+        if (def instanceof PlaceTask place)
+            return onceDone(player, owner, quest, task, () -> place.holds(player));
+        if (def instanceof AdvancementTask advancement)
+            return onceDone(player, owner, quest, task, () -> advancement.earnedBy(player));
+        if (def instanceof StatTask stat && !stat.sinceStart())
+            return stat.total(player);
         return null;
+    }
+
+    private static long onceDone(ServerPlayer player, UUID owner, Quest quest, int task, BooleanSupplier now) {
+        return QuestStates.progress(player.server, owner, quest, task) > 0 || now.getAsBoolean() ? 1 : 0;
     }
 
     static boolean hasCarriedItems(Quest quest) {

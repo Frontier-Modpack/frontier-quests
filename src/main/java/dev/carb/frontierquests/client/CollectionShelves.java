@@ -159,7 +159,7 @@ final class CollectionShelves {
         List<ScrollList.Row> rows = new ArrayList<>();
         rows.add(Rows.spacer(4));
         if (!page.giver().isEmpty())
-            rows.add(speaker(ClientJournal.giverSkin(page.giver()), ClientJournal.npc(page.giver())));
+            rows.add(speaker(new Rows.Face(ClientJournal.giverSkin(page.giver()), ClientJournal.giverIcon(page.giver())), ClientJournal.npc(page.giver())));
         rows.addAll(Rows.wrap(font, Component.literal("“").append(fact).append("”")
                 .withStyle(ChatFormatting.ITALIC, ChatFormatting.GRAY), width - 8, 4, null));
         return rows;
@@ -167,7 +167,7 @@ final class CollectionShelves {
 
     private static final int FACE = 12;
 
-    private static ScrollList.Row speaker(@Nullable ResourceLocation skin, Component name) {
+    private static ScrollList.Row speaker(Rows.Face face, Component name) {
         FormattedCharSequence line = name.getVisualOrderText();
         return new ScrollList.Row() {
             @Override
@@ -178,8 +178,11 @@ final class CollectionShelves {
             @Override
             public void render(GuiGraphics g, Font font, int x, int y, int w, boolean hovered, int mx, int my) {
                 int tx = x + 4;
-                if (skin != null) {
-                    PlayerFaceRenderer.draw(g, skin, tx, y + 1, FACE);
+                if (face.skin() != null) {
+                    PlayerFaceRenderer.draw(g, face.skin(), tx, y + 1, FACE);
+                    tx += FACE + 4;
+                } else if (!face.icon().isEmpty()) {
+                    g.renderItem(face.icon(), tx - 2, y - 1);
                     tx += FACE + 4;
                 }
                 g.drawString(font, line, tx, y + 1 + (FACE - 8) / 2, Rows.TEXT, false);

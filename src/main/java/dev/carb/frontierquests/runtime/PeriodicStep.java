@@ -6,6 +6,9 @@ import dev.carb.frontierquests.api.quest.QuestStatus;
 import dev.carb.frontierquests.api.quest.Quest;
 import dev.carb.frontierquests.api.task.ItemTask;
 import dev.carb.frontierquests.api.task.LocationTask;
+import dev.carb.frontierquests.api.TaskType;
+import dev.carb.frontierquests.api.task.AdvancementTask;
+import dev.carb.frontierquests.api.task.PlaceTask;
 import dev.carb.frontierquests.api.task.RegionTask;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -55,6 +58,15 @@ final class PeriodicStep {
         for (ServerPlayer player : players) {
             if (idx.has(RegionTask.TYPE))
                 Settling.settleEntries(player, idx.entries(RegionTask.TYPE, player.getUUID()), new HashSet<>());
+            for (TaskType<?> place : StateTasks.PLACES) {
+                if (idx.has(place))
+                    Settling.settleEntries(player, idx.entries(place, player.getUUID()), new HashSet<>());
+                QuestStarts.stateStarts(player, place, def -> def instanceof PlaceTask here && here.holds(player));
+            }
+            QuestStarts.stateStarts(player, AdvancementTask.TYPE, def -> def instanceof AdvancementTask advancement
+                    && advancement.earnedBy(player));
+            if (tickCount % StatTasks.PERIOD == 0)
+                StatTasks.step(player);
             QuestStarts.stateStarts(player, LocationTask.TYPE, def -> def instanceof LocationTask loc
                     && loc.dimension().equals(player.level().dimension()) && loc.area().contains(player.blockPosition())
                     && loc.allows(player));

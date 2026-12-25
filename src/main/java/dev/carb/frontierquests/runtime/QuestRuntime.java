@@ -1,5 +1,6 @@
 package dev.carb.frontierquests.runtime;
 
+import dev.carb.frontierquests.api.task.AdvancementTask;
 import dev.carb.frontierquests.api.QuestItemSources;
 import dev.carb.frontierquests.api.TaskDef;
 import dev.carb.frontierquests.api.TaskType;
@@ -11,13 +12,17 @@ import dev.carb.frontierquests.api.quest.Quest;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
+import java.util.HashSet;
 import java.util.UUID;
 import java.util.function.Predicate;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.StatAwardEvent;
+import net.neoforged.neoforge.event.entity.player.AdvancementEvent;
 import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
@@ -61,6 +66,8 @@ public final class QuestRuntime {
         });
         bus.addListener(PlayerEvent.PlayerLoggedOutEvent.class, e -> {
             UUID id = e.getEntity().getUUID();
+            if (e.getEntity() instanceof ServerPlayer player)
+                StatTasks.credit(player);
             Logins.forget(id);
             PeriodicStep.forget(id);
             GatherWaits.forget(id);
@@ -79,6 +86,11 @@ public final class QuestRuntime {
         bus.addListener(dev.carb.frontierquests.api.event.QuestTaskCompletedEvent.class, e -> {
             if (e.getPlayer() != null) QuestReactions.taskCompleted(e.getPlayer(), e.getQuest());
         });
+        bus.addListener(AdvancementEvent.AdvancementProgressEvent.class, e -> {
+            if (e.getEntity() instanceof ServerPlayer player && e.getAdvancementProgress().isDone())
+                advancementEarned(player, e.getAdvancement().id());
+        });
+        bus.addListener(EventPriority.LOWEST, StatAwardEvent.class, StatTasks::onAward);
         MeantForItems.register(bus);
         bus.addListener(ItemEntityPickupEvent.Post.class, e -> markDirty(e.getPlayer()));
         bus.addListener(ItemTossEvent.class, e -> markDirty(e.getPlayer()));
@@ -93,6 +105,15 @@ public final class QuestRuntime {
         Logins.clear();
         PeriodicStep.clear();
         QuestStarts.clear();
+        StatTasks.clear();
+    }
+
+    private static void advancementEarned(ServerPlayer player, ResourceLocation id) {
+        ActiveTasks idx = RuntimeIndex.get(player.server);
+        if (!idx.has(AdvancementTask.TYPE))
+            return;
+        Settling.settleEntries(player, idx.entries(AdvancementTask.TYPE, player.getUUID()).stream()
+                .filter(entry -> entry.def() instanceof AdvancementTask task && task.advancement().equals(id)).toList(), new HashSet<>());
     }
 
     public static ActiveTasks index(MinecraftServer server) {

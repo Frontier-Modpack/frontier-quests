@@ -22,6 +22,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.network.chat.Component;
+import dev.carb.frontierquests.api.view.JournalGivers;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -41,6 +42,7 @@ public final class JournalSync {
         dev.carb.frontierquests.api.view.AlbumView album = null;
         TradesView trades = null;
         HappeningsView happenings = null;
+        JournalGivers journalGivers = null;
 
         State(QuestBook book) {
             this.book = book;
@@ -154,9 +156,11 @@ public final class JournalSync {
         state.trades = view.trades();
         Optional<HappeningsView> happenings = view.happenings().equals(state.happenings) ? Optional.empty() : Optional.of(view.happenings());
         state.happenings = view.happenings();
+        Optional<JournalGivers> journalGivers = view.journalGivers().same(state.journalGivers) ? Optional.empty() : Optional.of(view.journalGivers());
+        state.journalGivers = view.journalGivers();
         List<QuestRef> refs = QuestLinks.newRefs(infos, present, state.refs);
 
-        if (!reset && infos.isEmpty() && dyns.isEmpty() && removed.isEmpty() && pins.isEmpty() && givers.isEmpty() && skins.isEmpty() && refs.isEmpty() && story.isEmpty() && album.isEmpty() && trades.isEmpty() && happenings.isEmpty())
+        if (!reset && infos.isEmpty() && dyns.isEmpty() && removed.isEmpty() && pins.isEmpty() && givers.isEmpty() && skins.isEmpty() && refs.isEmpty() && story.isEmpty() && album.isEmpty() && trades.isEmpty() && happenings.isEmpty() && journalGivers.isEmpty())
             return false;
 
         List<DynEntry> rest = new ArrayList<>(dyns);
@@ -176,7 +180,7 @@ public final class JournalSync {
             out.accept(new JournalPackets.Sync(reset && sent == chunk.size(), List.copyOf(chunk), chunkDyns,
                     last ? removed : List.of(), last ? pins : Optional.empty(), last ? givers : Optional.empty(), last ? skins : Optional.empty(),
                     last ? refs : List.of(), last ? story : Optional.empty(), last ? album : Optional.empty(),
-                    last ? trades : Optional.empty(), last ? happenings : Optional.empty()));
+                    last ? trades : Optional.empty(), last ? happenings : Optional.empty(), last ? journalGivers : Optional.empty()));
         } while (sent < infos.size());
         return true;
     }

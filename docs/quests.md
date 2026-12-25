@@ -28,7 +28,7 @@ has no tasks, is reported as an error by the validator.
 | `description` | string | `""` | The text of the quest page. Supports [markup](text.md#markup). |
 | `hud` | string | `""` | Very short line for the pinned list (it shows about 24 characters). |
 | `icon` | item spec | none | Icon in the journal: `"minecraft:paper"` or `{ "id": ..., "components": {...} }`. |
-| `giver` | string or null | the line's | Id of the quest giver. Explicit `null` means "no giver", whatever the line says. |
+| `giver` | string or null | the line's | Id of the quest giver: `"journal"`, a [giver file](#giver-files) of a datapack, or an NPC of a mod. Explicit `null` means "no giver", whatever the line says. |
 | `main` | boolean | `false` | A main-road quest: pinned to the HUD by itself and counted separately when a giver limits offers. With a complete [story file](journal.md#story) the story alone decides this, and writing `main` is an error. |
 | `pin` | `"auto"` or `"never"` | `"auto"` | `never` keeps an accepted quest off the HUD list unless the player pins it. |
 | `requires` | list of strings | `[]` | What must be done before the quest is offered; see below. |
@@ -36,7 +36,7 @@ has no tasks, is reported as an error by the validator.
 | `requires_any` | list of strings | `[]` | At least one of these must be met, on top of `requires`. Must not be written empty. |
 | `excludes` | list of quest ids | `[]` | Quests that close this one for a player once they have taken (or completed) any of them: alternative choices. |
 | `preview` | boolean | `false` | The quest shows in the journal (locked) before it is available, once the player knows its giver. |
-| `together` | boolean | `false` | The quest changes the world for good: it waits for everybody; see [shared quests](#shared-quests-together). |
+| `together` | boolean | `false` | A shared quest: it goes ahead once every active player has taken it, and deliveries count for all; see [shared quests](#shared-quests-together). |
 | `one_at_a_time` | boolean | `false` | One player does it for everybody, one player at a time; see [below](#one_at_a_time). |
 | `event` | boolean | `false` | Tied to a scheduled event of the world: its giver always offers it, outside the one-new-quest-at-a-time limit. |
 | `start` | list | `[]` | Triggers that give the quest, already accepted; see below. |
@@ -59,6 +59,32 @@ has no tasks, is reported as an error by the validator.
 | `find` | boolean | `true` | `false` keeps a quest with a `start` out of the journal's [Finds](journal.md#finds). |
 | `fact` | string | `""` | For a [collection](journal.md#collections) piece: a curiosity shown once the piece is on the shelf. |
 | `hint` | string | `""` | For a collection piece: where to look for it, shown while it is missing. |
+
+### Giver files
+
+The giver `journal` always exists and needs no mod: its quests are offered on the journal, with an **Accept** button, and
+handed in there with the **Deliver** button (**Complete** when there is nothing to hand in). The button is lit when it
+would do something. The answers of a [choice](#choices) are picked on the page too.
+
+A datapack can add more givers that work the same way, each with its own heading in the journal:
+`data/<namespace>/frontier_givers/<id>.json`. The file name is the id written in `giver`, without the namespace.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `name` | string | Required. The name in the journal. Translation key: `giver.<namespace>.<id>`. |
+| `icon` | item spec | The item drawn beside the name. |
+| `skin` | texture | A player skin whose face is drawn instead, e.g. `"examplepack:textures/givers/cook.png"` (from a resource pack). |
+
+```json
+{ "name": "The Notice Board", "icon": "minecraft:oak_sign" }
+```
+
+* The files are read again by `/reload`. A file never replaces a giver registered by a mod: the mod's is kept, with a
+  warning in the log.
+* Like any giver, the journal does not offer everything at once: the new quests that wait behind another one, or whose
+  line already has a quest under way with the same giver, are not shown until their turn. Use several givers to offer more side by side.
+* A single task can be meant for the journal even if an NPC gave the quest: `"giver": "journal"` on the `deliver` task.
+* A `talk` task cannot name one of these givers: there is nobody to talk to.
 
 ### `requires`
 
@@ -86,7 +112,8 @@ A quest that needs the welcome quest **and** one of two others:
 
 A quest with `start` is not offered by a giver: when the event happens the quest is given already accepted, once per
 player. Each entry is a task definition used as a trigger, plus an optional `chance` (0 to 1, default 1). Allowed types:
-`join` (the first time the player joins), `trigger`, `kill`, `use_block`, `location`, `item` and `requirements`.
+`join` (the first time the player joins), `trigger`, `kill`, `use_block`, `location`, `item`, `biome`, `structure`,
+`dimension`, `advancement`, `stat` and `requirements`. As a trigger `stat` always looks at the player's whole total.
 `{ "type": "requirements" }` starts the quest as soon as its own `requires`, `requires_any` and `requires_change` hold
 (it needs at least one of them, otherwise it would start for everybody at once).
 
@@ -130,7 +157,7 @@ all. A quest with a `start` trigger is given only once, so `repeat` does not sui
 `"deliver": {}` makes the quest a delivery: the player hands the quest's `item`/`deliver` tasks to its giver (the
 Deliver button) instead of just carrying them. `"consume": true` (default) means the giver keeps the items, `false`
 means the giver only checks them. A task can override this with its own `consume`. A
-delivery quest needs a giver.
+delivery quest needs a giver; without NPCs, write `"giver": "journal"`.
 
 ### `variants`
 
@@ -244,13 +271,13 @@ Each quest needs a `choice_label`, must list all the others in its `excludes`, a
 
 ## Shared quests (`together`)
 
-A `together` quest is for changes that touch the whole world (a bridge built, a newcomer arriving, a mine puzzle
-solved). Each player still has their own copy, but the quest goes ahead only when **every active player** has taken it:
-nobody completes it while an active player has not accepted it yet. "Active" means anyone who has logged in to the
+A `together` quest is shared by all the players of the world: a big delivery, a feast to prepare, a bridge to build.
+Each player still has their own copy, but the quest goes ahead only when **every active player** has taken it, and what
+is handed in counts for everybody. Nobody completes it while an active player has not accepted it yet. "Active" means anyone who has logged in to the
 world, online or not, and who has been seen in the last `inactiveDays` real days (server option, default 7); a player
 who has been away longer stops holding the others back. The journal marks these quests with a badge and says they are
-best done with everybody there. A mod that changes the world for such a quest asks `Together.missing` / the API
-(`FrontierQuestsApi#everybodyOnBoard`) first.
+to be done all together. A mod can also use them for something that happens once for the whole world, such as the bridge
+appearing: before it makes the change it asks `FrontierQuestsApi#everybodyOnBoard`.
 
 **Shared deliveries.** In a `together` quest every task that hands items over (and lets the giver keep them) is *pooled*
 by default: all players add to one total. When more than one item is asked, the total grows by half the base count for

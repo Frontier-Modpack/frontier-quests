@@ -23,12 +23,12 @@ This page covers the basics. The full reference, with an example for every type,
 | [Quests](docs/quests.md) | Every field of a quest line and of a quest, choices, repeats, shared quests |
 | [Tasks](docs/tasks.md) | Every task type with an example, conditions, item matchers |
 | [Rewards](docs/rewards.md) | Every reward type with an example |
-| [Text](docs/text.md) | Translation keys and markup tags |
+| [Text](docs/text.md) | How to [change the texts and translate them](docs/text.md#translation), step by step; markup tags |
 | [The journal](docs/journal.md) | Story chapters, trades, collections, finds, extra tabs |
 | [API](docs/api.md) | For mod developers: new types, quest givers, hooks, events |
 
 On this page: [What it does](#what-it-does), [Loading quests](#loading-quests),
-[A complete minimal example](#a-complete-minimal-example), [Commands](#commands),
+[A complete minimal example](#a-complete-minimal-example), [With only a datapack](#with-only-a-datapack), [Commands](#commands),
 [Client and server config](#client-and-server-config).
 
 ## What it does
@@ -37,9 +37,10 @@ On this page: [What it does](#what-it-does), [Loading quests](#loading-quests),
 * Gives every player a **Quest Journal** (an item, also craftable; the `J` key opens it) with the quests they are
   offered, have under way or have finished, and a **HUD list** of pinned quests (`K` toggles it).
 * Tracks progress per player, saved with the world, also for players who are offline.
-* Quests can be started by an event (`start`), by a quest giver, or by using a block (`accept_at`). The engine itself
-  has no NPCs: a giver is just an id that a mod registers, see [Quest givers](docs/api.md#quest-givers). A pack with no mod
-  that offers quests can still use `start` triggers, `accept_at` and the commands.
+* Quests can be started by an event (`start`), by a quest giver, or by using a block (`accept_at`). A giver
+  can be the journal itself, where the player accepts and hands in the quest: a datapack is enough, see
+  [With only a datapack](#with-only-a-datapack). It can also be an NPC of a mod, see
+  [Quest givers](docs/api.md#quest-givers).
 * Quests with a `deliver` field are handed in to their giver; a `together` quest waits until everybody has joined it.
 * Other mods add their own task, reward and condition types and listen to quest events (see the [API](docs/api.md)).
 * The journal can also show a story in chapters, trades with grades and collections, each from a JSON file
@@ -109,14 +110,14 @@ first quest starts when the player joins, the second one starts by itself when t
 }
 ```
 
-Two more patterns you will use all the time. A **delivery** quest (the player hands items to the giver `examplepack_cook`,
-which a mod must register, or any giver you test with `/fq accept`):
+Two more patterns you will use all the time. A **delivery** quest (the player accepts it in the journal and hands the
+items in there, with the Deliver button):
 
 ```json
 {
   "id": "examplepack/bread_run",
   "title": "Bread Run",
-  "giver": "examplepack_cook",
+  "giver": "journal",
   "deliver": {},
   "tasks": [ { "type": "deliver", "item": "minecraft:bread", "count": 10 } ],
   "rewards": [ { "type": "item", "item": "minecraft:emerald", "count": 2 } ]
@@ -129,13 +130,81 @@ and a **repeatable** daily quest:
 {
   "id": "examplepack/daily_wheat",
   "title": "Daily Wheat",
-  "giver": "examplepack_cook",
+  "giver": "journal",
   "repeat": { "reset": "daily" },
   "deliver": {},
   "tasks": [ { "type": "deliver", "item": "minecraft:wheat", "count": 16 } ],
   "rewards": [ { "type": "item", "item": "minecraft:gold_nugget", "count": 3 } ]
 }
 ```
+
+## With only a datapack
+
+You do not need to write a mod, and you do not need NPCs. A quest reaches the player in one of these ways:
+
+| In the quest | How the player gets it | How it ends |
+| --- | --- | --- |
+| `"giver": "journal"` | It is offered in the journal, with an **Accept** button. | With the **Deliver** button of its page (**Complete** if there is nothing to hand in). |
+| `start` and no `giver` | By itself, when something happens: the player joins, enters a biome, earns an advancement... | By itself, when its tasks are done. |
+| `start` and `"giver": "journal"` | By itself, as above. | With the button in the journal. |
+
+`journal` always exists. To show another name and picture in the journal, add a giver of your own in
+`data/examplepack/frontier_givers/notice_board.json`:
+
+```json
+{
+  "name": "The Notice Board",
+  "icon": "minecraft:oak_sign"
+}
+```
+
+and write `"giver": "notice_board"` in the quest or in the line. See [giver files](docs/quests.md#giver-files).
+
+The game itself tells the engine about [these tasks](docs/tasks.md): `biome`, `structure`, `dimension`, `advancement`,
+`stat`, `location`, `item`, `deliver`, `craft`, `kill`, `break_block`, `place_block`, `use_block`, `entity_at`, `quests` and
+`checkmark`. The tasks `talk`, `region`, `buy`, `sell`, `counter`, `restore` and `site` need a mod that reports them;
+`trigger` needs a mod or the command `/fq trigger`, which a data pack function or a command block can run.
+
+A whole line for a pack with no other mod:
+
+```json
+{
+  "title": "The Explorer",
+  "giver": "journal",
+  "quests": [
+    {
+      "id": "examplepack/into_the_trees",
+      "title": "Into the Trees",
+      "tasks": [ { "type": "biome", "biome": "#minecraft:is_forest" } ],
+      "rewards": [ { "type": "item", "item": "minecraft:apple", "count": 4 } ]
+    },
+    {
+      "id": "examplepack/village_bread",
+      "title": "Bread from the Village",
+      "requires": [ "examplepack/into_the_trees" ],
+      "tasks": [
+        { "type": "structure", "structure": "#minecraft:village" },
+        { "type": "deliver", "item": "minecraft:bread", "count": 3 }
+      ],
+      "rewards": [ { "type": "xp", "amount": 50 } ]
+    },
+    {
+      "id": "examplepack/iron_age",
+      "title": "The Iron Age",
+      "giver": null,
+      "start": [ { "type": "advancement", "advancement": "minecraft:story/smelt_iron" } ],
+      "tasks": [ { "type": "stat", "stat": { "type": "minecraft:mined", "value": "minecraft:iron_ore" }, "count": 20 } ],
+      "rewards": [ { "type": "item", "item": "minecraft:iron_pickaxe" } ]
+    }
+  ]
+}
+```
+
+After an edit run `/reload` and then `/fq validate`: it tells you about unknown givers, biomes, structures, dimensions and
+advancements too.
+
+**Texts and languages.** Every text follows the language each player chose in Minecraft. To translate your quests, or to
+change the words of the journal, you only need a resource pack: see [Translation](docs/text.md#translation).
 
 Next: [all quest fields](docs/quests.md), [all tasks](docs/tasks.md), [all rewards](docs/rewards.md).
 

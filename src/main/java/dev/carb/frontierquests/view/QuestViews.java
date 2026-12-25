@@ -21,7 +21,12 @@ import dev.carb.frontierquests.api.reward.UnlockReward;
 import dev.carb.frontierquests.api.reward.XpReward;
 import dev.carb.frontierquests.runtime.Delivery;
 import dev.carb.frontierquests.api.quest.Task;
+import dev.carb.frontierquests.api.task.AdvancementTask;
+import dev.carb.frontierquests.api.task.BiomeTask;
 import dev.carb.frontierquests.api.task.BreakBlockTask;
+import dev.carb.frontierquests.api.task.DimensionTask;
+import dev.carb.frontierquests.api.task.StatTask;
+import dev.carb.frontierquests.api.task.StructureTask;
 import dev.carb.frontierquests.api.task.CheckmarkTask;
 import dev.carb.frontierquests.api.task.CounterTask;
 import dev.carb.frontierquests.api.task.CraftTask;
@@ -53,7 +58,11 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Style;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
@@ -371,12 +380,73 @@ public final class QuestViews {
                     (t.area().min().getY() + t.area().max().getY()) / 2, (t.area().min().getZ() + t.area().max().getZ()) / 2);
             return n.info(TaskInfo.Kind.ENTITY_AT, target, title, Optional.of(mid));
         }
+        if (def instanceof BiomeTask t)
+            return sign(quest, index, TaskInfo.Kind.BIOME, biomeName(t.biome()), new ItemStack(Items.SPYGLASS));
+        if (def instanceof StructureTask t)
+            return sign(quest, index, TaskInfo.Kind.STRUCTURE, t.structure().isTag()
+                    ? tagName("worldgen.structure", t.structure().tag().location())
+                    : placeName("structure", t.structure().id()), new ItemStack(Items.COMPASS));
+        if (def instanceof DimensionTask t)
+            return sign(quest, index, TaskInfo.Kind.DIMENSION, placeName("dimension", t.dimension().location()), dimensionIcon(t.dimension()));
+        if (def instanceof AdvancementTask t)
+            return advancementTask(quest, index, t);
+        if (def instanceof StatTask t)
+            return statTask(quest, index, t);
         return plain(TaskInfo.Kind.OTHER, target, title, Component.literal(Texts.prettify(def.type().id().getPath())), "", none);
     }
 
     private static TaskInfo plain(TaskInfo.Kind kind, long target, Optional<String> title, Component subject, String npc,
                                   Optional<BlockPos> pos) {
         return new TaskInfo(kind, target, title, ItemStack.EMPTY, subject, npc, pos, TaskInfo.DeliverMode.NONE);
+    }
+
+    private static TaskInfo sign(Quest quest, int index, TaskInfo.Kind kind, Component name, ItemStack usual) {
+        Task task = quest.tasks().get(index);
+        ItemStack icon = task.icon().map(spec -> spec.toStack(1)).filter(stack -> !stack.isEmpty()).orElse(usual);
+        TaskInfo info = plain(kind, task.def().target(), task.title(), colored(name), "", Optional.empty());
+        return icon.isEmpty() ? info : info.withIcon(icon).withIconName(name);
+    }
+
+    private static Component biomeName(RegistryMatcher<Biome> matcher) {
+        if (!matcher.isTag())
+            return placeName("biome", matcher.id());
+        ResourceLocation tag = matcher.tag().location();
+        String last = tag.getPath().substring(tag.getPath().lastIndexOf('/') + 1);
+        return Component.translatableWithFallback("tag.worldgen.biome." + tag.getNamespace() + "." + tag.getPath().replace('/', '.'),
+                Texts.prettify(last.startsWith("is_") ? last.substring(3) : last));
+    }
+
+    private static Component placeName(String kind, ResourceLocation id) {
+        return Component.translatableWithFallback(kind + "." + id.getNamespace() + "." + id.getPath().replace('/', '.'),
+                Texts.prettify(id.getPath().substring(id.getPath().lastIndexOf('/') + 1)));
+    }
+
+    private static ItemStack dimensionIcon(ResourceKey<Level> dimension) {
+        return new ItemStack(dimension.equals(Level.OVERWORLD) ? Items.GRASS_BLOCK : dimension.equals(Level.NETHER) ? Items.NETHERRACK
+                : dimension.equals(Level.END) ? Items.END_STONE : Items.ENDER_PEARL);
+    }
+
+    private static TaskInfo advancementTask(Quest quest, int index, AdvancementTask task) {
+        var server = ServerLifecycleHooks.getCurrentServer();
+        var holder = server == null ? null : server.getAdvancements().get(task.advancement());
+        var display = holder == null ? null : holder.value().display().orElse(null);
+        return display == null
+                ? sign(quest, index, TaskInfo.Kind.ADVANCEMENT, placeName("advancement", task.advancement()), ItemStack.EMPTY)
+                : sign(quest, index, TaskInfo.Kind.ADVANCEMENT, display.getTitle(), display.getIcon().copy());
+    }
+
+    private static TaskInfo statTask(Quest quest, int index, StatTask task) {
+        var stat = task.stat().resolve().orElse(null);
+        Object value = stat == null ? null : stat.getValue();
+        Named thing = value instanceof Block block ? new Named(block.getName(), new ItemStack(block))
+                : value instanceof Item item ? new Named(item.getDescription(), new ItemStack(item))
+                : value instanceof EntityType<?> type ? new Named(type.getDescription(),
+                        SpawnEggItem.byId(type) == null ? ItemStack.EMPTY : new ItemStack(SpawnEggItem.byId(type))) : null;
+        if (thing != null)
+            return sign(quest, index, TaskInfo.Kind.STAT, Component.empty().append(stat.getType().getDisplayName())
+                    .append(": ").append(thing.name()), thing.icon());
+        ResourceLocation id = task.stat().value();
+        return sign(quest, index, TaskInfo.Kind.STAT, placeName("stat", id), ItemStack.EMPTY);
     }
 
     private static TaskInfo itemTask(TaskInfo.Kind kind, ItemMatcher matcher, long target, Optional<String> title, String npc,

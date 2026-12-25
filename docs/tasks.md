@@ -33,6 +33,11 @@ Blocks and entities are written as an id (`minecraft:oak_log`) or a tag (`#minec
 | `trigger` | A named event fired by code or by `/fq trigger`. | `id` |
 | `counter` | A counter written by code reaches a value (also counts what happened before the quest was taken). | `id`, `count` (required), `scope` (`global` default, or `player`) |
 | `quests` | Complete other quests. | `quests` (list of quest ids; `"id@active"` counts as soon as that quest is taken) |
+| `biome` | Reach a biome. | `biome` (required, id or `#tag`), `dimension` (default: any) |
+| `structure` | Step inside a generated structure (one of its rooms, not just near it). | `structure` (required, id or `#tag`) |
+| `dimension` | Travel to a dimension. | `dimension` (required) |
+| `advancement` | Have an advancement, also one earned before the quest was taken. | `advancement` (required) |
+| `stat` | A statistic of the player goes up, as in the Statistics screen. | `stat` (required: the id of a custom statistic, or `{ "type": ..., "value": ... }`), `count`, `since_start` (default `true`: count from when the task is under way; `false`: the player's whole total) |
 | `break_block` | Break blocks. | `block`, `count` |
 | `place_block` | Place blocks, optionally only inside a cube. | `block`, `count`, `pos`, `radius` (default 3), `dimension` |
 | `craft` | Craft items by hand (machines do not count). | `item`, `count` |
@@ -45,8 +50,14 @@ Blocks and entities are written as an id (`minecraft:oak_log`) or a tag (`#minec
 
 Notes:
 
-* `item`, `deliver`, `counter`, `quests`, `restore` and `site` are **state tasks**: their progress is read from the
+* `item`, `deliver`, `counter`, `quests`, `restore`, `site`, `advancement` and `stat` with `"since_start": false` are **state tasks**: their progress is read from the
   world, so they can already be done when the quest is taken.
+* `biome`, `structure` and `dimension` are done once the player has been there, and stay done. They are looked at every half
+  second, and only for players who need them.
+* Statistics count in the game's own units: `minecraft:play_time` in ticks (20 a second), distances such as
+  `minecraft:walk_one_cm` in centimetres. Other types are `minecraft:mined`, `minecraft:crafted`, `minecraft:used`,
+  `minecraft:broken`, `minecraft:picked_up`, `minecraft:dropped`, `minecraft:killed` and `minecraft:killed_by`.
+* A biome, structure, dimension or advancement that does not exist is a warning of `/fq validate`.
 * A task whose target is below 1 is an error. The target is the `count` (for `quests`, the number of quests).
 
 ### Days and hours
@@ -67,6 +78,10 @@ One example for each type. `join` and `requirements` are used in [`start`](quest
   { "type": "location", "pos": [ 100, 70, 200 ], "radius": 8, "time": "night", "title": "Be at the lighthouse by night" },
   { "type": "location", "pos": [ 0, 64, 0 ], "radius": 10, "days": [ "sunday" ], "hours": { "from": "8:00", "to": "12:00" }, "everyone": true },
   { "type": "region", "id": "old_mine" },
+  { "type": "biome", "biome": "#minecraft:is_forest" },
+  { "type": "biome", "biome": "minecraft:basalt_deltas", "dimension": "minecraft:the_nether" },
+  { "type": "structure", "structure": "#minecraft:village" },
+  { "type": "dimension", "dimension": "minecraft:the_end" },
   { "type": "use_block", "block": "minecraft:lectern", "pos": [ 12, 65, -8 ] },
   { "type": "use_block", "block": "#minecraft:campfires", "item": "minecraft:flint_and_steel", "title": "Light a campfire" },
   { "type": "entity_at", "entity": "minecraft:cow", "from": [ 10, 60, 10 ], "to": [ 20, 70, 20 ],
@@ -108,6 +123,9 @@ One example for each type. `join` and `requirements` are used in [`start`](quest
   { "type": "counter", "id": "examplepack:freight/iron", "count": 500, "title": "Ship 500 iron" },
   { "type": "counter", "id": "examplepack:letters_posted", "count": 10, "scope": "player", "title": "Post ten letters" },
   { "type": "quests", "quests": [ "examplepack/welcome", "examplepack/bread_run@active" ] },
+  { "type": "advancement", "advancement": "minecraft:story/mine_diamond" },
+  { "type": "stat", "stat": "minecraft:jump", "count": 100 },
+  { "type": "stat", "stat": { "type": "minecraft:mined", "value": "minecraft:stone" }, "count": 500, "since_start": false },
   { "type": "checkmark", "title": "I have read the notice" }
 ]
 ```

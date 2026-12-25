@@ -41,6 +41,9 @@ public final class StoryViews {
 
         Set<String> under = new LinkedHashSet<>();
         for (QuestView view : journal)
+            if (view.dyn().mission() && view.dyn().status() == QuestStatus.OFFERED && !view.info().teaser())
+                under.add(view.id());
+        for (QuestView view : journal)
             if (view.dyn().mission() && view.dyn().status() == QuestStatus.ACTIVE && !view.info().teaser())
                 under.add(view.id());
         Set<String> done = new HashSet<>();
@@ -124,7 +127,7 @@ public final class StoryViews {
         for (String id : offers) {
             Quest quest = book.quest(id);
             if (quest != null)
-                Givers.offeredBy(quest).ifPresent(out::add);
+                Givers.offeredBy(quest).filter(giver -> !Givers.inJournal(giver)).ifPresent(out::add);
         }
         return List.copyOf(out);
     }

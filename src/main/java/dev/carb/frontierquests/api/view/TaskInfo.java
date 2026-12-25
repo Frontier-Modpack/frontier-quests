@@ -3,6 +3,7 @@ package dev.carb.frontierquests.api.view;
 import dev.carb.frontierquests.api.text.Markup;
 import dev.carb.frontierquests.api.text.Texts;
 import dev.carb.frontierquests.api.match.ItemMatcher;
+import dev.carb.frontierquests.quest.JournalGiver;
 import java.util.Optional;
 import java.util.function.Function;
 import net.minecraft.core.BlockPos;
@@ -69,7 +70,8 @@ public record TaskInfo(Kind kind, long target, Optional<String> title, ItemStack
     public enum Kind {
         JOIN(false), TALK(false), LOCATION(false), USE_BLOCK(false), ENTITY_AT(false), KILL(true), ITEM(true),
         DELIVER(true), TRIGGER(false), COUNTER(false), QUESTS(false), BREAK_BLOCK(true), PLACE_BLOCK(true),
-        CRAFT(true), REGION(false), BUY(true), SELL(true), CHECKMARK(false), RESTORE(false), SITE(false), OTHER(false);
+        CRAFT(true), REGION(false), BUY(true), SELL(true), CHECKMARK(false), RESTORE(false), SITE(false), BIOME(false),
+        STRUCTURE(false), DIMENSION(false), ADVANCEMENT(false), STAT(false), OTHER(false);
 
         public final boolean counted;
 
@@ -129,7 +131,8 @@ public record TaskInfo(Kind kind, long target, Optional<String> title, ItemStack
         Component what = counted() ? Component.literal(Texts.number(target) + " ").append(named) : named;
         return switch (kind) {
             case TALK -> Component.translatable(kind.key(), npcName(ctx));
-            case DELIVER -> Component.translatable(kind.key(), what, npcName(ctx));
+            case DELIVER -> npc.equals(JournalGiver.DEFAULT.id()) ? Component.translatable(kind.key() + ".journal", what)
+                    : Component.translatable(kind.key(), what, npcName(ctx));
             case LOCATION, ENTITY_AT -> pos.isPresent()
                     ? Component.translatable(kind.key() + ".at", what, pos.get().getX(), pos.get().getY(), pos.get().getZ())
                     : Component.translatable(kind.key(), what);
@@ -147,9 +150,11 @@ public record TaskInfo(Kind kind, long target, Optional<String> title, ItemStack
             return Markup.parse(Texts.withCount(Texts.translate(dev.carb.frontierquests.quest.QuestText.taskHudKey(keyBase, index), hud.get()), target), ctx);
         Component name = namedSubject(ctx);
         return switch (kind) {
-            case DELIVER -> Component.translatable(mode == DeliverMode.SHOWN ? "frontier_quests.hud.show" : "frontier_quests.hud.deliver",
+            case DELIVER -> npc.equals(JournalGiver.DEFAULT.id()) ? Component.translatable(kind.key() + ".journal", name)
+                    : Component.translatable(mode == DeliverMode.SHOWN ? "frontier_quests.hud.show" : "frontier_quests.hud.deliver",
                     name, npcName(ctx));
             case ITEM -> name;
+            case BIOME, STRUCTURE, DIMENSION, ADVANCEMENT, STAT -> title.isPresent() ? label(keyBase, index, ctx) : subject;
             case CRAFT, BUY, SELL, KILL, BREAK_BLOCK, PLACE_BLOCK ->
                     Component.translatable("frontier_quests.hud." + kind.name().toLowerCase(java.util.Locale.ROOT), name);
             default -> label(keyBase, index, ctx);

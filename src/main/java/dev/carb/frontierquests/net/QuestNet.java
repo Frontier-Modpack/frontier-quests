@@ -7,6 +7,8 @@ import dev.carb.frontierquests.quest.QuestText;
 import dev.carb.frontierquests.quest.Quests;
 import dev.carb.frontierquests.view.Pins;
 import net.minecraft.network.chat.Component;
+import dev.carb.frontierquests.api.Givers;
+import dev.carb.frontierquests.runtime.JournalCounter;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
@@ -18,7 +20,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import dev.carb.frontierquests.api.quest.AbandonResult;
 
 public final class QuestNet {
-    public static final String PROTOCOL = "22";
+    public static final String PROTOCOL = "23";
 
     private QuestNet() {}
 
@@ -61,8 +63,11 @@ public final class QuestNet {
         });
         bus.addListener(QuestOfferedEvent.class, e -> {
             var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
-            if (server != null)
-                OfferedToasts.onOffered(server, e.getOwner(), e.getQuest());
+            if (server == null)
+                return;
+            OfferedToasts.onOffered(server, e.getOwner(), e.getQuest());
+            if (e.getQuest().giver().filter(Givers::inJournal).isPresent())
+                JournalSync.markOwner(server, e.getOwner());
         });
         bus.addListener(PlayerEvent.PlayerLoggedInEvent.class, e -> {
             if (e.getEntity() instanceof ServerPlayer player)
@@ -112,6 +117,14 @@ public final class QuestNet {
                     player.displayClientMessage(Component.translatable("frontier_quests.command.share.sent"), true);
                 else
                     player.displayClientMessage(Component.translatable("frontier_quests.command.share." + result.name().toLowerCase(java.util.Locale.ROOT)), true);
+            }
+            case ACCEPT -> {
+                if (!JournalCounter.accept(player, quest))
+                    JournalSync.markDirty(player);
+            }
+            case DELIVER -> {
+                if (!JournalCounter.deliver(player, quest))
+                    JournalSync.markDirty(player);
             }
             case REFRESH -> { }
         }

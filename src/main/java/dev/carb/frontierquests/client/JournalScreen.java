@@ -16,6 +16,8 @@ import java.util.Objects;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import dev.carb.frontierquests.api.view.OfferChoices;
+import java.util.stream.Stream;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
@@ -51,6 +53,8 @@ public class JournalScreen extends JournalPageScreen {
     private long lastClickTime;
     private Button abandonButton;
     private Button checkmarkButton;
+    private Button acceptButton;
+    private Button deliverButton;
     private IconButton shareButton;
     private EditBox searchBox;
     private @Nullable QuestView sharedView;
@@ -122,7 +126,8 @@ public class JournalScreen extends JournalPageScreen {
     private @Nullable QuestView view(String id) {
         if (sharedView != null && sharedView.id().equals(id))
             return sharedView;
-        return ClientJournal.quest(id);
+        QuestView quest = ClientJournal.quest(id);
+        return quest != null ? quest : JournalPages.choice(id).map(OfferChoices.Group::page).orElse(null);
     }
 
     @Override
@@ -183,6 +188,10 @@ public class JournalScreen extends JournalPageScreen {
                 .bounds(rightX, bottom - 20, rightW, 20).build());
         checkmarkButton = addRenderableWidget(Button.builder(Component.translatable("frontier_quests.gui.checkmark"), b -> checkmark())
                 .bounds(rightX, bottom - 20, rightW, 20).build());
+        acceptButton = addRenderableWidget(Button.builder(Component.translatable("frontier_quests.gui.accept"),
+                b -> send(JournalPackets.ActionKind.ACCEPT, selectedQuest)).bounds(rightX, bottom - 20, rightW, 20).build());
+        deliverButton = addRenderableWidget(Button.builder(Component.translatable("frontier_quests.gui.deliver"),
+                b -> send(JournalPackets.ActionKind.DELIVER, selectedQuest)).bounds(rightX, bottom - 20, rightW, 20).build());
         actionsQuest = null;
         rebuildAll(true);
         if (sharedView == null && !album && selectedQuest != null && selectedQuest.equals(JournalMemory.lastQuest)) {
@@ -210,10 +219,12 @@ public class JournalScreen extends JournalPageScreen {
         }
         if (seenVersion != ClientJournal.version())
             rebuildAll(false);
-        else if (ticks % 20 == 0 && selectedQuest != null) {
+        else if (ticks % 10 == 0 && selectedQuest != null) {
             QuestView view = view(selectedQuest);
-            if (view != null && view.dyn().repeatWait() > 0)
+            if (view != null && ticks % 20 == 0 && view.dyn().repeatWait() > 0)
                 page.show(view);
+            if (view != null && deliverButton.visible)
+                deliverButton.active = JournalPages.canHandIn(view);
         }
     }
 
@@ -246,7 +257,9 @@ public class JournalScreen extends JournalPageScreen {
     private void rebuildAll(boolean resetScroll) {
         seenVersion = ClientJournal.version();
         boolean selectedWasCompleted = model.wasCompleted(selectedQuest);
-        model.load(sharedView == null ? ClientJournal.quests() : List.of(sharedView),
+        if (sharedView == null && selectedQuest != null)
+            selectedQuest = OfferChoices.of(ClientJournal.quests(), selectedQuest).map(OfferChoices.Group::id).orElse(selectedQuest);
+        model.load(sharedView == null ? JournalPages.withChoices(ClientJournal.quests()) : List.of(sharedView),
                 sharedView == null ? ClientJournal.story() : dev.carb.frontierquests.api.view.StoryView.NONE,
                 sharedView == null ? ClientJournal.album() : dev.carb.frontierquests.api.view.AlbumView.NONE,
                 sharedView == null ? ClientJournal.trades() : dev.carb.frontierquests.api.view.TradesView.NONE,
@@ -276,6 +289,13 @@ public class JournalScreen extends JournalPageScreen {
         abandonButton.visible = buttons && view.info().abandonable(view.dyn());
         int checkmark = buttons ? checkmarkTask(view) : -1;
         checkmarkButton.visible = checkmark >= 0;
+        OfferChoices.Group choice = sharedView != null || view == null ? null : JournalPages.choice(view.id()).orElse(null);
+        acceptButton.visible = sharedView == null && view != null && choice == null && JournalPages.isOffer(view);
+        deliverButton.visible = buttons && JournalPages.handedInHere(view);
+        if (deliverButton.visible) {
+            deliverButton.setMessage(Component.translatable(JournalPages.hasDelivery(view) ? "frontier_quests.gui.deliver" : "frontier_quests.gui.complete"));
+            deliverButton.active = JournalPages.canHandIn(view);
+        }
         if (buttons) {
             boolean pinned = ClientJournal.isPinned(view.id());
             pinButton.setMessage(Component.translatable(pinned ? "frontier_quests.gui.unpin" : "frontier_quests.gui.pin"));
@@ -286,24 +306,26 @@ public class JournalScreen extends JournalPageScreen {
                     ? Component.translatable("frontier_quests.gui.pin_full", QuestProgress.MAX_PINS)
                     : Component.translatable(pinned ? "frontier_quests.gui.unpin.tooltip" : "frontier_quests.gui.pin.tooltip")));
         }
+        if (blocking != null)
+            shareButton.visible = pinButton.visible = abandonButton.visible = checkmarkButton.visible
+                    = acceptButton.visible = deliverButton.visible = false;
         ScrollList list = page.list();
         int x = pageX;
-        int visible = (abandonButton.visible ? 1 : 0) + (checkmarkButton.visible ? 1 : 0);
-        if (visible > 0) {
-            int width = (list.width() - (visible - 1) * 3) / visible;
-            checkmarkButton.setX(x);
-            checkmarkButton.setWidth(width);
-            abandonButton.setX(x + (visible - 1) * (width + 3));
-            abandonButton.setWidth(width);
+        List<Button> row = Stream.of(acceptButton, deliverButton, checkmarkButton, abandonButton).filter(b -> b.visible).toList();
+        for (int i = 0; i < row.size(); i++) {
+            int width = (list.width() - (row.size() - 1) * 3) / row.size();
+            row.get(i).setX(x + i * (width + 3));
+            row.get(i).setWidth(width);
         }
         int top = boxY + BAR + 2 + (sharedView == null ? JournalTabs.HEIGHT : 0);
-        int h = boxY + boxH - 5 - top - (visible > 0 ? BUTTON_ROW : 0);
+        int h = boxY + boxH - 5 - top - (row.isEmpty() ? 0 : BUTTON_ROW);
         page.setBounds(x, top, list.width(), h);
-        page.show(view);
+        if (choice != null)
+            page.showChoice(choice, this::chooseAnswer);
+        else
+            page.show(view);
         if (album && view != null)
             model.markSeen(view.id());
-        if (blocking != null)
-            shareButton.visible = pinButton.visible = abandonButton.visible = checkmarkButton.visible = false;
         String requested = received && blocking == null ? selectedQuest : null;
         if (!Objects.equals(actionsQuest, requested)) {
             actionsQuest = requested;
@@ -336,6 +358,16 @@ public class JournalScreen extends JournalPageScreen {
         selectedQuest = questId;
         revealSelected = true;
         rebuildAll(true);
+    }
+
+    private static void send(JournalPackets.ActionKind kind, @Nullable String questId) {
+        if (questId != null)
+            PacketDistributor.sendToServer(new JournalPackets.Action(kind, questId));
+    }
+
+    private void chooseAnswer(String questId) {
+        send(JournalPackets.ActionKind.ACCEPT, questId);
+        selectedQuest = questId;
     }
 
     private void togglePin() {

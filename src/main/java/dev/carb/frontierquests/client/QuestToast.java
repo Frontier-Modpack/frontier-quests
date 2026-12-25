@@ -90,7 +90,8 @@ public final class QuestToast implements Toast {
 
         Offered(JournalPackets.OfferedToast toast) {
             this.source = toast;
-            this.icon = toast.icon().isEmpty() ? new ItemStack(Items.PAPER) : toast.icon();
+            ItemStack giverIcon = ClientJournal.giverIcon(toast.giver());
+            this.icon = !toast.icon().isEmpty() ? toast.icon() : !giverIcon.isEmpty() ? giverIcon : new ItemStack(Items.PAPER);
             this.giver = toast.giver();
             this.count = toast.count();
             layout();

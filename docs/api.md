@@ -145,7 +145,10 @@ Alternatives: listen to `QuestCompletedEvent`, or use the built-in `trigger` rew
 
 ## Quest givers
 
-The engine has no NPCs. A mod that has them registers one `GiverInfo` per NPC and reports when the player talks to it;
+A pack without NPCs needs none of this: the giver `journal` and the [giver files](quests.md#giver-files) of a datapack are
+served by the journal itself (`GiverInfo#inJournal()`). The journal never accepts or hands in a quest of any other giver.
+
+The engine has no NPCs of its own. A mod that has them registers one `GiverInfo` per NPC and reports when the player talks to it;
 the offers and deliveries then go through the API:
 
 ```java

@@ -12,6 +12,10 @@ import dev.carb.frontierquests.api.task.JoinTask;
 import dev.carb.frontierquests.api.task.KillTask;
 import dev.carb.frontierquests.api.task.LocationTask;
 import dev.carb.frontierquests.api.task.RequirementsTask;
+import dev.carb.frontierquests.api.task.AdvancementTask;
+import dev.carb.frontierquests.api.task.PlaceTask;
+import dev.carb.frontierquests.api.task.StatTask;
+import dev.carb.frontierquests.api.task.TalkTask;
 import dev.carb.frontierquests.api.task.TriggerTask;
 import dev.carb.frontierquests.api.task.UseBlockTask;
 import java.util.ArrayDeque;
@@ -331,7 +335,7 @@ public final class QuestValidator {
 
         private void checkAccess() {
             if (quest.giver().isEmpty() && quest.start().isEmpty() && !quest.fixed())
-                error("has no giver and no start trigger: nobody could ever get it");
+                error("has no giver and no start trigger: nobody could ever get it (without an NPC, write \"giver\": \"journal\")");
             if (quest.hidden() && quest.giver().isPresent())
                 error("is hidden but has a giver: nobody would see it to hand it in (write \"giver\": null)");
             if (quest.hidden() && quest.start().isEmpty())
@@ -431,7 +435,8 @@ public final class QuestValidator {
         private static boolean isStartType(Object def) {
             return def instanceof JoinTask || def instanceof TriggerTask || def instanceof KillTask
                     || def instanceof UseBlockTask || def instanceof LocationTask || def instanceof ItemTask
-                    || def instanceof RequirementsTask;
+                    || def instanceof RequirementsTask || def instanceof PlaceTask || def instanceof AdvancementTask
+                    || def instanceof StatTask;
         }
 
         private void checkDrops() {
@@ -460,6 +465,8 @@ public final class QuestValidator {
                     error("has a target below 1");
                 if (def instanceof RequirementsTask)
                     error("'requirements' is a start trigger, not a task: nothing would ever complete it");
+                if (def instanceof TalkTask talk && Givers.inJournal(talk.giver()))
+                    error("asks to talk to '" + talk.giver() + "', a giver of the journal: there is nobody to talk to");
                 if (def instanceof DeliveryTask deliver) {
                     delivers = true;
                     toQuestGiver |= deliver.giver().isEmpty();
@@ -473,7 +480,7 @@ public final class QuestValidator {
             }
             part = "";
             if (toQuestGiver && quest.giver().isEmpty())
-                error("has a deliver task but no giver to deliver to");
+                error("has a deliver task but no giver to deliver to (without an NPC, write \"giver\": \"journal\")");
             if (quest.deliver().isPresent() && !delivers)
                 warn("sets 'deliver' but has no deliver task");
         }

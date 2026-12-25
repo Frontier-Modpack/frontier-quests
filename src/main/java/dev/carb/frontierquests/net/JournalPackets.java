@@ -36,11 +36,12 @@ public final class JournalPackets {
                        Optional<dev.carb.frontierquests.api.view.StoryView> story,
                        Optional<dev.carb.frontierquests.api.view.AlbumView> album,
                        Optional<dev.carb.frontierquests.api.view.TradesView> trades,
-                       Optional<dev.carb.frontierquests.api.view.HappeningsView> happenings) implements CustomPacketPayload {
+                       Optional<dev.carb.frontierquests.api.view.HappeningsView> happenings,
+                       Optional<dev.carb.frontierquests.api.view.JournalGivers> journalGivers) implements CustomPacketPayload {
         public Sync(boolean reset, List<QuestInfo> infos, List<DynEntry> dyns, List<String> removed,
                     Optional<List<String>> pins, Optional<Map<String, Component>> givers,
                     Optional<Map<String, ResourceLocation>> skins, List<QuestRef> refs) {
-            this(reset, infos, dyns, removed, pins, givers, skins, refs, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+            this(reset, infos, dyns, removed, pins, givers, skins, refs, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
         }
 
         public static final Type<Sync> TYPE = new Type<>(FrontierQuests.id("journal"));
@@ -63,6 +64,7 @@ public final class JournalPackets {
                     ByteBufCodecs.optional(dev.carb.frontierquests.api.view.AlbumView.CODEC).encode(buf, s.album);
                     ByteBufCodecs.optional(dev.carb.frontierquests.api.view.TradesView.CODEC).encode(buf, s.trades);
                     ByteBufCodecs.optional(dev.carb.frontierquests.api.view.HappeningsView.CODEC).encode(buf, s.happenings);
+                    ByteBufCodecs.optional(dev.carb.frontierquests.api.view.JournalGivers.CODEC).encode(buf, s.journalGivers);
                 },
                 buf -> new Sync(buf.readBoolean(), QuestInfo.CODEC.apply(ByteBufCodecs.list()).decode(buf),
                         DynEntry.CODEC.apply(ByteBufCodecs.list()).decode(buf), STRINGS.decode(buf),
@@ -71,7 +73,8 @@ public final class JournalPackets {
                         ByteBufCodecs.optional(dev.carb.frontierquests.api.view.StoryView.CODEC).decode(buf),
                         ByteBufCodecs.optional(dev.carb.frontierquests.api.view.AlbumView.CODEC).decode(buf),
                         ByteBufCodecs.optional(dev.carb.frontierquests.api.view.TradesView.CODEC).decode(buf),
-                        ByteBufCodecs.optional(dev.carb.frontierquests.api.view.HappeningsView.CODEC).decode(buf)));
+                        ByteBufCodecs.optional(dev.carb.frontierquests.api.view.HappeningsView.CODEC).decode(buf),
+                        ByteBufCodecs.optional(dev.carb.frontierquests.api.view.JournalGivers.CODEC).decode(buf)));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -155,7 +158,7 @@ public final class JournalPackets {
         }
     }
 
-    public enum ActionKind { PIN, UNPIN, ABANDON, CHECKMARK, SHARE, REFRESH }
+    public enum ActionKind { PIN, UNPIN, ABANDON, CHECKMARK, SHARE, REFRESH, ACCEPT, DELIVER }
 
     public record Action(ActionKind kind, String quest, int task) implements CustomPacketPayload {
         public static final Type<Action> TYPE = new Type<>(FrontierQuests.id("journal_action"));

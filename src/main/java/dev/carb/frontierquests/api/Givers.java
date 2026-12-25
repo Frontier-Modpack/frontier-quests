@@ -1,6 +1,7 @@
 package dev.carb.frontierquests.api;
 
 import dev.carb.frontierquests.api.quest.Quest;
+import dev.carb.frontierquests.quest.JournalGiver;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -17,6 +18,7 @@ import org.jetbrains.annotations.Nullable;
 
 public final class Givers {
     private static final Map<String, GiverInfo> GIVERS = Collections.synchronizedMap(new TreeMap<>());
+    private static volatile Map<String, GiverInfo> fromData = Map.of(JournalGiver.DEFAULT.id(), JournalGiver.DEFAULT);
     private static final Map<String, StandIn> STAND_INS = new ConcurrentHashMap<>();
 
     private record StandIn(String present, Predicate<Quest> handedOver) {}
@@ -34,7 +36,7 @@ public final class Givers {
     }
 
     public static boolean met(ServerPlayer player, String giver) {
-        return met.test(player, giver);
+        return inJournal(giver) || met.test(player, giver);
     }
 
     public static void awayWhen(String giver, Predicate<MinecraftServer> away) {
@@ -91,18 +93,42 @@ public final class Givers {
     }
 
     public static Optional<GiverInfo> get(String id) {
-        return Optional.ofNullable(GIVERS.get(id));
+        GiverInfo mods = GIVERS.get(id);
+        return Optional.ofNullable(mods != null ? mods : fromData.get(id));
+    }
+
+    public static boolean inJournal(String id) {
+        return get(id).map(GiverInfo::inJournal).orElse(false);
+    }
+
+    public static boolean isFromMod(String id) {
+        return GIVERS.containsKey(id);
+    }
+
+    @org.jetbrains.annotations.ApiStatus.Internal
+    public static void setFromData(Collection<GiverInfo> givers) {
+        Map<String, GiverInfo> map = new TreeMap<>();
+        map.put(JournalGiver.DEFAULT.id(), JournalGiver.DEFAULT);
+        for (GiverInfo giver : givers)
+            map.put(giver.id(), giver);
+        fromData = Map.copyOf(map);
     }
 
     public static Collection<GiverInfo> all() {
+        Map<String, GiverInfo> all = new TreeMap<>(fromData);
         synchronized (GIVERS) {
-            return List.copyOf(GIVERS.values());
+            all.putAll(GIVERS);
         }
+        return List.copyOf(all.values());
     }
 
     @Nullable
     public static Predicate<String> knownPredicate() {
-        return GIVERS.isEmpty() ? null : id -> GIVERS.containsKey(id) || expected.contains(id);
+        return GIVERS.isEmpty() ? null : Givers::isKnown;
+    }
+
+    public static boolean isKnown(String id) {
+        return GIVERS.containsKey(id) || fromData.containsKey(id) || expected.contains(id);
     }
 
     public static boolean isExpected(String id) {

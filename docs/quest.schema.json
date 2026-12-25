@@ -20,7 +20,7 @@
         "string",
         "null"
       ],
-      "description": "Default giver of the line's quests."
+      "description": "Default giver of the line's quests. \"journal\" needs no mod: the quests are accepted and handed in on the journal."
     },
     "quests": {
       "type": "array",
@@ -952,6 +952,169 @@
             },
             {
               "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "biome",
+                    "frontier_quests:biome"
+                  ]
+                },
+                "biome": {
+                  "$ref": "#/$defs/registryMatcher"
+                },
+                "dimension": {
+                  "$ref": "#/$defs/resourceLocation"
+                }
+              },
+              "required": [
+                "type",
+                "biome"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "structure",
+                    "frontier_quests:structure"
+                  ]
+                },
+                "structure": {
+                  "$ref": "#/$defs/registryMatcher"
+                }
+              },
+              "required": [
+                "type",
+                "structure"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "dimension",
+                    "frontier_quests:dimension"
+                  ]
+                },
+                "dimension": {
+                  "$ref": "#/$defs/resourceLocation"
+                }
+              },
+              "required": [
+                "type",
+                "dimension"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "advancement",
+                    "frontier_quests:advancement"
+                  ]
+                },
+                "advancement": {
+                  "$ref": "#/$defs/resourceLocation"
+                }
+              },
+              "required": [
+                "type",
+                "advancement"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "stat",
+                    "frontier_quests:stat"
+                  ]
+                },
+                "stat": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/resourceLocation"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "$ref": "#/$defs/resourceLocation"
+                        },
+                        "value": {
+                          "$ref": "#/$defs/resourceLocation"
+                        }
+                      },
+                      "required": [
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ],
+                  "description": "An id of minecraft:custom (minecraft:jump), or { type, value } for the others (minecraft:mined, minecraft:stone)."
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "default": 1
+                },
+                "since_start": {
+                  "type": "boolean",
+                  "default": true,
+                  "description": "Count from when the task is under way; false: the player's whole total. A start trigger always reads the total."
+                }
+              },
+              "required": [
+                "type",
+                "stat"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/taskCommon"
+            },
+            {
+              "type": "object",
               "required": [
                 "type"
               ],
@@ -1184,6 +1347,169 @@
               },
               "required": [
                 "type"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/startCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "biome",
+                    "frontier_quests:biome"
+                  ]
+                },
+                "biome": {
+                  "$ref": "#/$defs/registryMatcher"
+                },
+                "dimension": {
+                  "$ref": "#/$defs/resourceLocation"
+                }
+              },
+              "required": [
+                "type",
+                "biome"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/startCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "structure",
+                    "frontier_quests:structure"
+                  ]
+                },
+                "structure": {
+                  "$ref": "#/$defs/registryMatcher"
+                }
+              },
+              "required": [
+                "type",
+                "structure"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/startCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "dimension",
+                    "frontier_quests:dimension"
+                  ]
+                },
+                "dimension": {
+                  "$ref": "#/$defs/resourceLocation"
+                }
+              },
+              "required": [
+                "type",
+                "dimension"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/startCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "advancement",
+                    "frontier_quests:advancement"
+                  ]
+                },
+                "advancement": {
+                  "$ref": "#/$defs/resourceLocation"
+                }
+              },
+              "required": [
+                "type",
+                "advancement"
+              ]
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/startCommon"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "stat",
+                    "frontier_quests:stat"
+                  ]
+                },
+                "stat": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/resourceLocation"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "$ref": "#/$defs/resourceLocation"
+                        },
+                        "value": {
+                          "$ref": "#/$defs/resourceLocation"
+                        }
+                      },
+                      "required": [
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ],
+                  "description": "An id of minecraft:custom (minecraft:jump), or { type, value } for the others (minecraft:mined, minecraft:stone)."
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "default": 1
+                },
+                "since_start": {
+                  "type": "boolean",
+                  "default": true,
+                  "description": "Count from when the task is under way; false: the player's whole total. A start trigger always reads the total."
+                }
+              },
+              "required": [
+                "type",
+                "stat"
               ]
             }
           ],
@@ -1484,7 +1810,7 @@
             "string",
             "null"
           ],
-          "description": "Giver id; null means no giver, whatever the line says."
+          "description": "Giver id; \"journal\", or a file of data/<namespace>/frontier_givers, needs no mod. null means no giver, whatever the line says."
         },
         "main": {
           "type": "boolean",
@@ -1523,7 +1849,8 @@
         },
         "together": {
           "type": "boolean",
-          "default": false
+          "default": false,
+          "description": "A shared quest: it goes ahead once every active player has taken it, and deliveries count for all."
         },
         "event": {
           "type": "boolean",

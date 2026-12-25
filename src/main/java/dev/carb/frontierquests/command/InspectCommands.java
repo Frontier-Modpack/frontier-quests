@@ -16,6 +16,7 @@ import dev.carb.frontierquests.story.StoryIndex;
 import dev.carb.frontierquests.quest.QuestText;
 import dev.carb.frontierquests.quest.QuestValidator;
 import dev.carb.frontierquests.quest.Quests;
+import dev.carb.frontierquests.quest.WorldChecks;
 import dev.carb.frontierquests.api.quest.ValidationIssue;
 import dev.carb.frontierquests.api.quest.ValidationReport;
 import java.util.ArrayList;
@@ -47,6 +48,7 @@ final class InspectCommands {
         CommandSourceStack src = ctx.getSource();
         List<ValidationIssue> all = new ArrayList<>(Quests.book().report().issues());
         all.addAll(QuestValidator.changeIssues(Quests.book().quests()));
+        all.addAll(WorldChecks.issues(src.getServer(), Quests.book().quests()));
         StoryIndex story = Quests.book().story();
         all.addAll(QuestValidator.storyIssues(Quests.book(), story, Givers.knownPredicate(), QuestValidator.registeredArrivals()));
         all.addAll(Quests.book().trades().issues());

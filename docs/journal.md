@@ -57,7 +57,7 @@ namespaces have the file, the first in alphabetical order is used and the others
 | file | `chapters` | The chapters in order, counted from 0. |
 | file | `partial` | `true` while the story is still being written: the checks on the missing chapters are left out. Default `false`. |
 | chapter | `id`, `title` | Required; the id is unique in the story. |
-| chapter | `opens` | Givers whose side quests are offered from this chapter on. A giver is opened by one chapter only. |
+| chapter | `opens` | Givers whose side quests are offered from this chapter on. A giver is opened by one chapter only. The built-in `journal` is open from the start if no chapter names it; the [giver files](quests.md#giver-files) of a data pack must be opened like any other giver. |
 | chapter | `missions` | At least one. The player does them in any order. |
 | mission | `id`, `title` | Required; the id is unique in the story. |
 | mission | `goals` | At least one quest. The mission is done when each goal is completed, or closed by a choice (`excludes`). |
@@ -119,7 +119,8 @@ Nobody offers them, so both need a `start`. They are never on the HUD and do not
 missing piece shows its `hint`, a found one its `fact`.
 
 **With only a datapack**, leave out `giver`, as in the example below: each piece closes when its task is done, and the
-page closes and gives its rewards when every piece is found.
+page closes and gives its rewards when every piece is found. With `"giver": "journal"` the player closes them with the
+button of the page instead.
 
 **With a mod that has NPCs**, a `giver` keeps the collection: pieces and pages then close only at that giver. A piece is
 handed in like any other quest, while a full page is shown to the giver (the mod calls `FrontierQuestsApi#showAlbum`).

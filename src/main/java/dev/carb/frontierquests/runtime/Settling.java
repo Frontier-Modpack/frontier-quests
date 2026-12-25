@@ -8,7 +8,12 @@ import dev.carb.frontierquests.api.quest.QuestStatus;
 import dev.carb.frontierquests.net.JournalSync;
 import dev.carb.frontierquests.api.quest.Quest;
 import dev.carb.frontierquests.quest.Quests;
+import dev.carb.frontierquests.api.task.AdvancementTask;
+import dev.carb.frontierquests.api.task.BiomeTask;
 import dev.carb.frontierquests.api.task.CounterTask;
+import dev.carb.frontierquests.api.task.DimensionTask;
+import dev.carb.frontierquests.api.task.StatTask;
+import dev.carb.frontierquests.api.task.StructureTask;
 import dev.carb.frontierquests.api.task.EntityAtTask;
 import dev.carb.frontierquests.api.task.ItemTask;
 import dev.carb.frontierquests.api.task.QuestsTask;
@@ -26,7 +31,8 @@ import dev.carb.frontierquests.api.quest.CompleteResult;
 
 final class Settling {
     private static final List<TaskType<?>> STATE_TYPES = List.of(ItemTask.TYPE, CounterTask.TYPE, QuestsTask.TYPE,
-            RegionTask.TYPE, EntityAtTask.TYPE, RestoreTask.TYPE, SiteTask.TYPE);
+            RegionTask.TYPE, EntityAtTask.TYPE, RestoreTask.TYPE, SiteTask.TYPE, AdvancementTask.TYPE, StatTask.TYPE,
+            BiomeTask.TYPE, StructureTask.TYPE, DimensionTask.TYPE);
 
     private Settling() {}
 

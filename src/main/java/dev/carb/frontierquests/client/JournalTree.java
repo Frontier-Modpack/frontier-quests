@@ -189,7 +189,21 @@ final class JournalTree {
     }
 
     private boolean inStory(QuestView view) {
-        return story.present() && view.dyn().mission() && view.dyn().status() == QuestStatus.ACTIVE && !view.info().teaser();
+        return story.present() && view.dyn().mission() && !view.info().teaser()
+                && (view.dyn().status() == QuestStatus.ACTIVE || JournalPages.isOffer(view));
+    }
+
+    @Nullable
+    private QuestView storyQuest(String id) {
+        QuestView own = storyQuests.get(id);
+        if (own != null || storyQuests.isEmpty())
+            return own;
+        QuestView answer = ClientJournal.quest(id);
+        return answer == null ? null : answer.info().choice().map(choice -> storyQuests.get(choice.id())).orElse(null);
+    }
+
+    private List<QuestView> storyQuests(List<String> ids) {
+        return ids.stream().map(this::storyQuest).filter(java.util.Objects::nonNull).distinct().toList();
     }
 
     @Nullable
@@ -197,7 +211,8 @@ final class JournalTree {
         if (albumMode)
             return album.pages().isEmpty() ? albumQuests.keySet().stream().findFirst().orElse(null) : album.pages().get(0).id();
         if (!storyQuests.isEmpty())
-            return storyQuests.keySet().iterator().next();
+            return storyQuests.values().stream().filter(view -> view.dyn().status() == QuestStatus.ACTIVE).findFirst()
+                    .orElse(storyQuests.values().iterator().next()).id();
         String giver = defaultGiver();
         return firstQuest(giver == null ? completed : groups.get(giver));
     }
@@ -224,7 +239,7 @@ final class JournalTree {
             }
         }
         for (StoryView.Part part : story.parts())
-            if (part.quests().contains(view.id()) && !missionOpen("story:", part, !part.done()))
+            if ((part.quests().contains(view.id()) || storyQuests(part.quests()).contains(view)) && !missionOpen("story:", part, !part.done()))
                 {
                 String key = "story:" + part.title().key();
                 if (!JournalMemory.flippedMissions.remove(key))
@@ -300,6 +315,8 @@ final class JournalTree {
         ResourceLocation skin = ClientJournal.giverSkin(giver);
         if (skin != null)
             return new Rows.Face(skin, ItemStack.EMPTY);
+        if (!ClientJournal.giverIcon(giver).isEmpty())
+            return new Rows.Face(null, ClientJournal.giverIcon(giver));
         for (QuestView view : groups.getOrDefault(key, List.of()))
             if (!view.info().icon().isEmpty())
                 return new Rows.Face(null, view.info().icon());
@@ -424,7 +441,7 @@ final class JournalTree {
         Component title = shown.info().titleText(ClientJournal.CONTEXT);
         Component label = !page.full()
                 ? Component.translatable(notice.pieces().size() == 1 ? "frontier_quests.gui.album.new_piece" : "frontier_quests.gui.album.new_pieces", title)
-                : page.giver().isEmpty() ? Component.translatable("frontier_quests.gui.album.complete", title)
+                : ClientJournal.isNobody(page.giver()) ? Component.translatable("frontier_quests.gui.album.complete", title)
                 : Component.translatable("frontier_quests.gui.album.complete_show", ClientJournal.giverName(page.giver()));
         if (!matches(label) && !matches(title))
             return null;
@@ -455,7 +472,7 @@ final class JournalTree {
     private ScrollList.Row giverRow(String giver, boolean open, boolean searching) {
         int n = active(giver);
         boolean busy = n > 0 || groups.getOrDefault(giver, List.of()).stream()
-                .anyMatch(view -> view.dyn().status() == QuestStatus.ACTIVE);
+                .anyMatch(view -> view.dyn().status() == QuestStatus.ACTIVE || JournalPages.isOffer(view));
         Component label = Component.literal(open ? "▾ " : "▸ ").append(giverLabel(giver));
         return Rows.treeEntry(font, label, busy ? Rows.TEXT : Rows.MUTED, false, face(giver), n > 0 ? String.valueOf(n) : null, null,
                 giverLabel(giver), list.width(), 0, () -> toggle(JournalMemory.openGivers, giver, searching));
@@ -470,17 +487,19 @@ final class JournalTree {
     }
 
     private void questRows(List<ScrollList.Row> rows, List<QuestView> views) {
-        List<QuestView> active = new ArrayList<>(), preview = new ArrayList<>(), untaken = new ArrayList<>();
+        List<QuestView> active = new ArrayList<>(), offers = new ArrayList<>(), preview = new ArrayList<>(), untaken = new ArrayList<>();
         for (QuestView view : views) {
             if (view.info().teaser())
                 preview.add(view);
             else if (view.dyn().status() == QuestStatus.ACTIVE)
                 active.add(view);
+            else if (JournalPages.isOffer(view))
+                offers.add(view);
             else
                 untaken.add(view);
         }
         active.sort((a, b) -> Boolean.compare(b.dyn().mission(), a.dyn().mission()));
-        for (List<QuestView> group : List.of(active, preview, untaken))
+        for (List<QuestView> group : List.of(active, offers, preview, untaken))
             for (QuestView view : group) {
                 rows.add(questRow(view, 1));
                 if (view.info().teaser() && !view.info().subtitle().isEmpty())
@@ -561,12 +580,12 @@ final class JournalTree {
                 continue;
             boolean talk = trade.step().kind() == TradesView.Kind.TALK;
             if (!searching && talk)
-                stepRow(rows, trade.step());
+                stepRow(rows, trade);
             questRows(rows, views.stream().filter(view -> !isFreight(view)).toList());
             if (!searching) {
                 elsewhereRows(rows, trade);
                 if (!talk)
-                    stepRow(rows, trade.step());
+                    stepRow(rows, trade);
             }
             freightRows(rows, trade, views.stream().filter(this::isFreight).toList(), searching);
         }
@@ -606,7 +625,7 @@ final class JournalTree {
     }
 
     private int underWay(TradesView.Entry trade) {
-        return active(Part.WORK.key(TRADE + trade.id())) + inStory(trade).size() + inPart(Part.EVENTS, trade).size()
+        return active(Part.WORK.key(TRADE + trade.id())) + (int) inStory(trade).stream().filter(view -> view.dyn().status() == QuestStatus.ACTIVE).count() + inPart(Part.EVENTS, trade).size()
                 + inPart(Part.FINDS, trade).size();
     }
 
@@ -650,7 +669,7 @@ final class JournalTree {
     }
 
     private List<QuestView> inStory(TradesView.Entry trade) {
-        return trade.quests().stream().map(storyQuests::get).filter(java.util.Objects::nonNull).toList();
+        return storyQuests(trade.quests());
     }
 
     private List<QuestView> inPart(Part part, TradesView.Entry trade) {
@@ -669,9 +688,11 @@ final class JournalTree {
                 () -> onSelect.accept(view.id()));
     }
 
-    private void stepRow(List<ScrollList.Row> rows, TradesView.Step step) {
+    private void stepRow(List<ScrollList.Row> rows, TradesView.Entry trade) {
+        TradesView.Step step = trade.step();
         switch (step.kind()) {
-            case TALK -> step.givers().forEach(giver -> rows.add(nextStepRow(giver, 1)));
+            case TALK -> step.givers().stream().filter(giver -> !offerListed(trade, giver))
+                    .forEach(giver -> rows.add(nextStepRow(giver, 1)));
             case FINISH -> {
                 QuestView first = ClientJournal.quest(step.quest());
                 if (first == null)
@@ -687,6 +708,15 @@ final class JournalTree {
             case NOTHING -> rows.add(quietRow(Component.translatable("frontier_quests.gui.trade.nothing")));
             case NONE, DONE -> { }
         }
+    }
+
+    private boolean offerListed(TradesView.Entry trade, String giver) {
+        return java.util.stream.Stream.concat(groups.getOrDefault(Part.WORK.key(TRADE + trade.id()), List.of()).stream(), inStory(trade).stream())
+                .anyMatch(view -> isOfferOf(view, giver));
+    }
+
+    private static boolean isOfferOf(QuestView view, String giver) {
+        return JournalPages.isOffer(view) && view.info().giver().filter(giver::equals).isPresent();
     }
 
     private ScrollList.Row quietRow(Component label) {
@@ -798,16 +828,17 @@ final class JournalTree {
                 rows.add(missionRow("story:", part, open, INDENT));
             if (!open) {
                 shown.addAll(part.quests());
+                storyQuests(part.quests()).forEach(view -> shown.add(view.id()));
                 continue;
             }
             for (String giver : part.givers())
                 rows.add(nextStepRow(giver, depth));
-            for (Map<String, QuestView> group : List.of(storyQuests, done))
-                for (String id : part.quests()) {
-                    QuestView view = group.get(id);
-                    if (view != null && shown.add(id))
-                        rows.add(questRow(view, depth));
-                }
+            for (QuestView view : storyQuests(part.quests()))
+                if (shown.add(view.id()))
+                    rows.add(questRow(view, depth));
+            for (String id : part.quests())
+                if (done.containsKey(id) && shown.add(id))
+                    rows.add(questRow(done.get(id), depth));
         }
         for (QuestView view : storyQuests.values())
             if (shown.add(view.id()))
@@ -828,12 +859,21 @@ final class JournalTree {
     private ScrollList.Row missionRow(String where, StoryView.Part part, boolean open, int indent) {
         Component title = Component.literal(Texts.translate(part.title().key(), part.title().english()));
         Component label = Component.literal(open ? "▾ " : "▸ ").append(part.done() ? Component.literal("✔ ").append(title) : title);
-        long toDo = part.quests().stream().filter(storyQuests::containsKey).count();
+        long toDo = storyQuests(part.quests()).size();
         return Rows.treeEntry(font, label, part.done() ? Rows.MUTED : Rows.TEXT, false, null, toDo > 0 ? String.valueOf(toDo) : null, null, title,
                 list.width(), indent, () -> toggle(JournalMemory.flippedMissions, where + part.title().key(), false));
     }
 
+    private ScrollList.Row nextOfferRow(String giver, int depth) {
+        Component label = Component.translatable("frontier_quests.gui.story.next_offer");
+        return Rows.treeEntry(font, label, Rows.GOLD, false, null, null, null, label, list.width(), depth * INDENT,
+                () -> java.util.stream.Stream.concat(storyQuests.values().stream(), groups.values().stream().flatMap(List::stream))
+                        .filter(view -> isOfferOf(view, giver)).findFirst().ifPresent(view -> onOpen.accept(view.id())));
+    }
+
     private ScrollList.Row nextStepRow(String giver, int depth) {
+        if (ClientJournal.journalGivers().has(giver))
+            return nextOfferRow(giver, depth);
         Component name = ClientJournal.giverName(giver);
         Component label = Component.translatable("frontier_quests.gui.story.next_step", name);
         ResourceLocation skin = ClientJournal.giverSkin(giver);
@@ -899,9 +939,12 @@ final class JournalTree {
         Component title = info.titleText(ClientJournal.CONTEXT);
         int color;
         Component label;
-        if (info.teaser() || dyn.status() != QuestStatus.ACTIVE && dyn.status() != QuestStatus.COMPLETED) {
+        if (info.teaser() || dyn.status() != QuestStatus.ACTIVE && dyn.status() != QuestStatus.COMPLETED && !JournalPages.isOffer(view)) {
             color = Rows.MUTED;
             label = title;
+        } else if (JournalPages.isOffer(view)) {
+            color = 0xFFFFE08A;
+            label = Component.literal("! ").append(title);
         } else if (dyn.status() == QuestStatus.COMPLETED) {
             color = 0xFF8FB08F;
             label = Component.literal("✔ ").append(title);

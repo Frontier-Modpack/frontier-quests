@@ -6,7 +6,9 @@ import dev.carb.frontierquests.command.QuestCommands;
 import dev.carb.frontierquests.condition.BuiltinConditions;
 import dev.carb.frontierquests.config.QuestsConfig;
 import dev.carb.frontierquests.net.QuestNet;
+import dev.carb.frontierquests.quest.GiverLoader;
 import dev.carb.frontierquests.quest.QuestLoader;
+import dev.carb.frontierquests.quest.WorldChecks;
 import dev.carb.frontierquests.find.QuestFinds;
 import dev.carb.frontierquests.registry.QuestEntities;
 import dev.carb.frontierquests.registry.QuestItems;
@@ -51,7 +53,9 @@ public class FrontierQuests {
 
     private static void registerListeners(IEventBus modBus) {
         modBus.addListener(FMLLoadCompleteEvent.class, e -> QuestRegistries.freeze());
+        NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, GiverLoader::onAddReloadListeners);
         NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, QuestLoader::onAddReloadListeners);
+        WorldChecks.register(NeoForge.EVENT_BUS);
         dev.carb.frontierquests.story.StoryLoader.register(NeoForge.EVENT_BUS);
         dev.carb.frontierquests.trade.TradeLoader.register(NeoForge.EVENT_BUS);
         dev.carb.frontierquests.progress.StoryProgress.register(NeoForge.EVENT_BUS);

@@ -16,7 +16,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.network.chat.Component;
+import dev.carb.frontierquests.api.view.JournalGivers;
+import dev.carb.frontierquests.runtime.JournalCounter;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.server.level.ServerPlayer;
 import dev.carb.frontierquests.api.view.QuestView;
 import dev.carb.frontierquests.api.view.StoryView;
@@ -25,7 +28,8 @@ import dev.carb.frontierquests.api.view.AlbumView;
 import dev.carb.frontierquests.api.view.HappeningsView;
 
 public record JournalView(List<QuestView> quests, List<String> pins, Map<String, Component> givers,
-                          Map<String, ResourceLocation> skins, StoryView story, AlbumView album, TradesView trades, HappeningsView happenings) {
+                          Map<String, ResourceLocation> skins, StoryView story, AlbumView album, TradesView trades, HappeningsView happenings,
+                          JournalGivers journalGivers) {
     public static JournalView of(ServerPlayer player) {
         QuestProgress progress = QuestProgress.get(player.server);
         List<String> stored = progress.pins(player.getUUID());
@@ -34,12 +38,13 @@ public record JournalView(List<QuestView> quests, List<String> pins, Map<String,
         QuestStatus[] statuses = new QuestStatus[all.size()];
         Map<Quest, QuestStatus> raw = new java.util.IdentityHashMap<>(all.size());
         Set<String> known = new HashSet<>();
+        Set<String> offers = journalOffers(player, book);
         for (int i = 0; i < all.size(); i++) {
             Quest quest = all.get(i);
             QuestState state = progress.state(player.getUUID(), quest.id());
             QuestStatus status = QuestStates.status(player, progress, quest);
             raw.put(quest, status);
-            if (status == QuestStatus.OFFERED && state != null && state.isCompleted())
+            if (status == QuestStatus.OFFERED && state != null && state.isCompleted() && !offers.contains(quest.id()))
                 status = QuestStatus.COMPLETED;
             statuses[i] = status;
             if (status == QuestStatus.ACTIVE || status == QuestStatus.COMPLETED)
@@ -48,12 +53,15 @@ public record JournalView(List<QuestView> quests, List<String> pins, Map<String,
         Set<String> teased = new HashSet<>();
         List<QuestView> out = new ArrayList<>();
         List<String> pins = new ArrayList<>();
+        List<String> ready = new ArrayList<>();
         for (int i = 0; i < all.size(); i++) {
             Quest quest = all.get(i);
             QuestStatus status = statuses[i];
             if (quest.hidden())
                 continue;
-            if (status == QuestStatus.ACTIVE || status == QuestStatus.COMPLETED) {
+            if (status == QuestStatus.ACTIVE && JournalCounter.ready(player, quest))
+                ready.add(quest.id());
+            if (status == QuestStatus.ACTIVE || status == QuestStatus.COMPLETED || status == QuestStatus.OFFERED && offers.contains(quest.id())) {
                 out.add(new QuestView(QuestViews.info(player, quest, false), QuestViews.dyn(player, quest, status, stored)));
             } else if (status != QuestStatus.OFFERED && quest.preview() && quest.giver().filter(known::contains).isPresent() && !teased.contains(quest.id())) {
                 out.add(new QuestView(QuestViews.info(quest, true), QuestViews.dyn(player, quest, status, List.of())));
@@ -74,13 +82,27 @@ public record JournalView(List<QuestView> quests, List<String> pins, Map<String,
                         pins.add(id);
         Map<String, Component> givers = new LinkedHashMap<>();
         Map<String, ResourceLocation> skins = new LinkedHashMap<>();
+        Map<String, ItemStack> journalGivers = new LinkedHashMap<>();
         for (GiverInfo giver : Givers.all()) {
+            if (giver.inJournal())
+                journalGivers.put(giver.id(), giver.icon().orElse(ItemStack.EMPTY));
             givers.put(giver.id(), giver.displayName());
             giver.skin().ifPresent(skin -> skins.put(giver.id(), skin));
         }
         List<QuestView> quests = List.copyOf(out);
         return new JournalView(quests, List.copyOf(pins), givers, skins, StoryViews.of(player, quests),
-                album(player, book, raw), TradesViews.of(player, quests, raw), HappeningsViews.of(player, quests));
+                album(player, book, raw), TradesViews.of(player, quests, raw), HappeningsViews.of(player, quests),
+                new JournalGivers(journalGivers, List.copyOf(ready)));
+    }
+
+    private static Set<String> journalOffers(ServerPlayer player, QuestBook book) {
+        Set<String> out = new HashSet<>();
+        for (String giver : book.givers())
+            if (Givers.inJournal(giver))
+                for (Quest quest : QuestStates.offered(player, giver))
+                    if (JournalCounter.offers(player, quest))
+                        out.add(quest.id());
+        return out;
     }
 
     private static AlbumView album(ServerPlayer player, QuestBook book, Map<Quest, QuestStatus> raw) {
