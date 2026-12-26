@@ -11,11 +11,17 @@ import net.minecraft.server.MinecraftServer;
 import net.neoforged.neoforge.common.NeoForge;
 import dev.carb.frontierquests.api.quest.QuestStatus;
 
+/**
+ * Posts {@link QuestOfferedEvent} for the quests that a change made OFFERED: the callers take a snapshot of the
+ * offers before the change ({@link #offers}) and hand it back with the one after it.
+ */
 final class OfferEvents {
+    /** A quest offered to a player. */
     record Offer(UUID owner, Quest quest) {}
 
     private OfferEvents() {}
 
+    /** The candidates that are OFFERED to the player now, by quest id (held back by their giver or not). */
     static Map<String, Offer> offers(MinecraftServer server, QuestProgress prog, UUID player, Collection<Quest> candidates) {
         Map<String, Offer> out = new LinkedHashMap<>();
         for (Quest quest : candidates)
@@ -24,6 +30,7 @@ final class OfferEvents {
         return out;
     }
 
+    /** Quests already known to be offered and shown by their giver, by quest id. */
     static Map<String, Offer> offers(List<Quest> shown, UUID player) {
         Map<String, Offer> out = new LinkedHashMap<>();
         for (Quest quest : shown)
@@ -31,6 +38,10 @@ final class OfferEvents {
         return out;
     }
 
+    /**
+     * Posts the offered event for each quest that just became OFFERED, unless its giver holds it back (it is posted
+     * when the giver shows it: {@link QuestStates#accept}). Only the new ones are checked against the giver's list.
+     */
     static void postNewlyOffered(MinecraftServer server, QuestProgress prog, Map<String, Offer> after,
                                  Map<String, Offer> before) {
         after.forEach((key, offer) -> {
@@ -39,6 +50,7 @@ final class OfferEvents {
         });
     }
 
+    /** Posts the offered event for each quest of {@code after} that was not in {@code before} (both already shown). */
     static void postNewlyOffered(Map<String, Offer> after, Map<String, Offer> before) {
         after.forEach((key, offer) -> {
             if (!before.containsKey(key))

@@ -11,6 +11,10 @@ import dev.carb.frontierquests.api.quest.Codecs;
 import java.util.Optional;
 import net.minecraft.world.entity.EntityType;
 
+/**
+ * Kill mobs of a type, optionally with a given weapon in hand.
+ * <p>JSON fields: "entity" (entity type id or #tag), "count" (default 1), "weapon" (item matcher).
+ */
 public record KillTask(RegistryMatcher<EntityType<?>> entity, int count, Optional<ItemMatcher> weapon) implements TaskDef {
     public static final TaskType<KillTask> TYPE = new TaskType<>(FrontierQuests.id("kill"), RecordCodecBuilder.mapCodec(i -> i.group(
             RegistryMatcher.ENTITY.fieldOf("entity").forGetter(KillTask::entity),

@@ -17,6 +17,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
+/** {@code /fq trigger <player> <id>} and {@code /fq counter get|set <id> [value]} (admin): drive trigger and counter tasks by hand. */
 final class TriggerCommands {
     private TriggerCommands() {}
 

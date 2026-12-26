@@ -1,0 +1,70 @@
+{
+  "title": "Test World Actions",
+  "quests": [
+    {
+      "id": "test_world_actions/buy",
+      "title": "Buy Goods",
+      "giver": "test_vendor",
+      "tasks": [ { "type": "buy", "shop": "frontier:test_shop", "item": "minecraft:bread", "count": 3 } ]
+    },
+    {
+      "id": "test_world_actions/sell",
+      "title": "Sell Goods",
+      "giver": "test_vendor",
+      "tasks": [ { "type": "sell", "shop": "export_depot", "item": "minecraft:wheat", "count": 2 } ]
+    },
+    {
+      "id": "test_world_actions/sell_shop",
+      "title": "Sell at Shop",
+      "giver": "test_vendor",
+      "tasks": [ { "type": "sell", "shop": "frontier:test_shop", "item": "minecraft:wheat", "count": 2 } ]
+    },
+    {
+      "id": "test_world_actions/sell_depot",
+      "title": "Sell at Depot",
+      "giver": "test_vendor",
+      "tasks": [ { "type": "sell", "shop": "export_depot", "item": "minecraft:raw_gold" } ]
+    },
+    {
+      "id": "test_world_actions/region",
+      "title": "Visit Region",
+      "giver": "test_vendor",
+      "tasks": [ { "type": "region", "id": "millbrook" } ]
+    },
+    {
+      "id": "test_world_actions/checkmark",
+      "title": "Check It Off",
+      "giver": "test_vendor",
+      "tasks": [ { "type": "checkmark" } ]
+    },
+    {
+      "id": "test_world_actions/checkmark_sequence",
+      "title": "Check It Off In Order",
+      "giver": "test_vendor",
+      "task_mode": "sequence",
+      "tasks": [
+        { "type": "trigger", "id": "test_world_actions:ready" },
+        { "type": "checkmark" }
+      ]
+    },
+    {
+      "id": "test_world_actions/checkmark_delivery",
+      "title": "Check and Deliver",
+      "giver": "test_vendor",
+      "tasks": [
+        { "type": "checkmark" },
+        { "type": "deliver", "item": "minecraft:wheat" }
+      ]
+    },
+    {
+      "id": "test_world_actions/checkmark_region_sequence",
+      "title": "Check and Visit",
+      "giver": "test_vendor",
+      "task_mode": "sequence",
+      "tasks": [
+        { "type": "checkmark" },
+        { "type": "region", "id": "millbrook" }
+      ]
+    }
+  ]
+}

@@ -29,17 +29,46 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
+/**
+ * The left column of the journal: one collapsible tree. Each quest giver with quests for the player is a row (face,
+ * name, how many quests are active); opened, it lists its active quests and greyed previews. The givers stand in
+ * parts (guide, road, work, dailies); a giver with quests in more than one part has a row in each. The work is first
+ * the trades, each with its grade, its quests and how to go on, then by giver what belongs to no trade. A
+ * separate "Done" row holds the completed quests of every giver; quests without a giver sit under "Other".
+ * <p>
+ * With a story file ({@link StoryView#present}) the tree opens on the <em>Story</em> part: the chapter reached, its missions with the quests under way for each and, for a mission with nothing under way,
+ * who has the next step (the giver, never the quest: the journal holds no offers), then the closed chapters, folded:
+ * each opens on its missions and, under each, the quests of it the player completed, to read them again.
+ * The missions under way stand only there; nothing of a later chapter is ever shown.
+ * <p>
+ * Right under the story, each only when it has something to show: the
+ * <em>Events</em>, the event quests under way and the next day of each event of the town's calendar; the <em>Finds</em>, the
+ * quests that began by themselves with something found or seen; and a line for each collection with a piece not yet looked at
+ * or a full page to show ({@link CollectionNotice}), which opens its shelf in the other tab.
+ * <p>
+ * The collections are not in this tree: the same class builds the Collections tab ({@code albumMode}), a row per collection with its case of shelves ({@link CollectionShelves}).
+ * <p>
+ * The tree owns the grouping of the quests and builds the rows; the screen owns the selection and the layout. What is
+ * expanded lives in {@link JournalMemory}. A text query (or the pinned-only filter) shows only the matching quests,
+ * every giver open.
+ */
 final class JournalTree {
     private static final String OTHER = "";
+    /** In a group key, before the id of a trade, where the others have a giver. */
     private static final String TRADE = "trade:";
     private static final int INDENT = 8;
     private static final ResourceLocation PIN_SPRITE = ResourceLocation.fromNamespaceAndPath("frontier_quests", "journal/pin_small");
     private static final ResourceLocation EVENTS_SIGN = ResourceLocation.fromNamespaceAndPath("frontier_quests", "journal/events");
     private static final ResourceLocation FINDS_SIGN = ResourceLocation.fromNamespaceAndPath("frontier_quests", "journal/finds");
 
+    /** The parts of the journal, in the order they are shown; a group key is the part's code and the giver. */
     private enum Part {
+        // the quests that explain the game come first, under Information; the dailies (repeatable quests)
+        // have a part of their own
+        // the collections are not here: they are the Album, a tab of their own
         GUIDE('0', "guide"), ROAD('1', "road"), EVENTS('4', "events"), FINDS('5', "finds"), WORK('2', "work"), DAILY('3', "daily");
 
+        /** In front of the group keys the journal remembers: it never changes. */
         private final char code;
         private final String id;
 
@@ -48,6 +77,7 @@ final class JournalTree {
             this.id = id;
         }
 
+        /** The part of a quest: with a story file, a side quest with {@code main} is work ({@link QuestDyn#mission}). */
         static Part of(QuestView view) {
             QuestInfo info = view.info();
             return info.isGuide() ? GUIDE : view.dyn().mission() ? ROAD : info.repeatable() ? DAILY : WORK;
@@ -71,22 +101,35 @@ final class JournalTree {
 
     private final Supplier<String> selected;
     private final Consumer<String> onSelect;
+    /** Opens a quest wherever its page is, in the other tab too. */
     private final Consumer<String> onOpen;
     private final Map<String, List<QuestView>> groups = new LinkedHashMap<>();
     private final List<QuestView> completed = new ArrayList<>();
     private final Map<String, String> searchText = new HashMap<>();
+    /** The story part: the missions under way, by id, shown in it and nowhere else in the tree. */
     private final Map<String, QuestView> storyQuests = new LinkedHashMap<>();
     private StoryView story = StoryView.NONE;
+    /** The trades met, each with its next step: the quests of a trade stand under it and not under who gave them. */
     private TradesView trades = TradesView.NONE;
+    /** The events of the town and what the player came upon, or NONE. */
     private HappeningsView happenings = HappeningsView.NONE;
+    /** The Album tab instead of the quests: the pages opened, each with its pieces. */
     private final boolean albumMode;
     private AlbumView album = AlbumView.NONE;
+    /** Every collection quest the journal has (pages, pieces found, missing pieces greyed), by id. */
     private final Map<String, QuestView> albumQuests = new LinkedHashMap<>();
+    /** In the Album: how far down the row of each page is. */
     private final Map<String, Integer> shelfTops = new HashMap<>();
     private String query = "";
     private Font font;
     private ScrollList list;
 
+    /**
+     * @param selected the id of the selected quest, or null
+     * @param onSelect called when a quest row is clicked
+     * @param onOpen called when a row leads to a page of the other tab
+     * @param albumMode the tree of the Album tab (the collections only), else of the quests (the collections never)
+     */
     JournalTree(Supplier<String> selected, Consumer<String> onSelect, Consumer<String> onOpen, boolean albumMode) {
         this.selected = selected;
         this.onSelect = onSelect;
@@ -94,6 +137,7 @@ final class JournalTree {
         this.albumMode = albumMode;
     }
 
+    /** Binds the tree to the widgets of the current layout (the screen builds new ones on every resize). */
     void attach(Font font, ScrollList list) {
         this.font = font;
         this.list = list;
@@ -112,14 +156,22 @@ final class JournalTree {
         refresh(true);
     }
 
+    /** Rebuilds the rows from the current grouping. */
     void refresh(boolean resetScroll) {
         list.setRows(rows(), resetScroll);
     }
 
+    // --- grouping ---
+
+    /** In the archive ("Done"): every completed quest, a repeatable one too until it is taken again; guides once read. */
     static boolean isDone(QuestView view) {
         return view.dyn().status() == QuestStatus.COMPLETED && !view.info().teaser();
     }
 
+    /**
+     * The events hold the event quests under way only: once done they go back to their trade or their giver. The finds of a
+     * trade go back to it too; the others are finds in the archive as well.
+     */
     private Part partOf(QuestView view) {
         if (happenings.events().contains(view.id()) && !isDone(view))
             return Part.EVENTS;
@@ -133,6 +185,7 @@ final class JournalTree {
         return part.key(trade != null ? TRADE + trade.id() : view.info().giver().orElse(OTHER));
     }
 
+    /** The trade a group of quests belongs to, or null when the group is a giver's. */
     @Nullable
     private TradesView.Entry tradeOf(String key) {
         String group = giverOf(key);
@@ -147,6 +200,7 @@ final class JournalTree {
         return giverOf(key).startsWith(TRADE);
     }
 
+    /** The header over a group: the trades have their own, and what belongs to no trade is the other work. */
     private Component header(String key) {
         if (Part.ofKey(key) != Part.WORK || trades.trades().isEmpty())
             return Part.ofKey(key).title();
@@ -161,6 +215,10 @@ final class JournalTree {
         return completed.stream().anyMatch(quest -> quest.id().equals(id));
     }
 
+    /**
+     * Regroups the given quests; the completed ones are sorted by title. {@code story}: the story part, or NONE; {@code album}:
+     * the pages of the Album; {@code trades}: the trades met; {@code happenings}: the events and the finds.
+     */
     void load(List<QuestView> all, StoryView story, AlbumView album, TradesView trades, HappeningsView happenings) {
         this.happenings = albumMode ? HappeningsView.NONE : happenings;
         this.trades = albumMode ? TradesView.NONE : trades;
@@ -174,7 +232,7 @@ final class JournalTree {
         for (QuestView view : all) {
             if (view.info().collection())
                 albumQuests.put(view.id(), view);
-            else if (albumMode)
+            else if (albumMode)     // each tab its own: the Album holds the collections only
                 continue;
             else if (isDone(view))
                 completed.add(view);
@@ -183,16 +241,18 @@ final class JournalTree {
             else
                 groups.computeIfAbsent(groupKey(view), k -> new ArrayList<>()).add(view);
         }
-        groups.values().forEach(views -> views.sort(Comparator.comparing(this::isFreight)));
+        groups.values().forEach(views -> views.sort(Comparator.comparing(this::isFreight)));    // the accounts last
         completed.sort((a, b) -> a.info().titleText(ClientJournal.CONTEXT).getString()
                 .compareToIgnoreCase(b.info().titleText(ClientJournal.CONTEXT).getString()));
     }
 
+    /** A mission of the story under way, or offered by a giver of the journal, with a story file: it stands in the story part. */
     private boolean inStory(QuestView view) {
         return story.present() && view.dyn().mission() && !view.info().teaser()
                 && (view.dyn().status() == QuestStatus.ACTIVE || JournalPages.isOffer(view));
     }
 
+    /** The row of the story part that stands for this quest: its own, or that of the open choice it is an answer of. */
     @Nullable
     private QuestView storyQuest(String id) {
         QuestView own = storyQuests.get(id);
@@ -202,10 +262,12 @@ final class JournalTree {
         return answer == null ? null : answer.info().choice().map(choice -> storyQuests.get(choice.id())).orElse(null);
     }
 
+    /** The rows of the story part that stand for these quests, each once. */
     private List<QuestView> storyQuests(List<String> ids) {
         return ids.stream().map(this::storyQuest).filter(java.util.Objects::nonNull).distinct().toList();
     }
 
+    /** The quest to select when none is: the first mission under way, else the first one under way of the default group, else of the completed ones. */
     @Nullable
     String defaultQuest() {
         if (albumMode)
@@ -217,6 +279,7 @@ final class JournalTree {
         return firstQuest(giver == null ? completed : groups.get(giver));
     }
 
+    /** Opens the section holding this quest, including after it completes. */
     void reveal(QuestView view) {
         if (albumMode) {
             AlbumView.Page page = album.pageWithPiece(view.id());
@@ -227,7 +290,7 @@ final class JournalTree {
         if (isDone(view)) {
             JournalMemory.completedOpen = true;
             JournalMemory.openDoneGivers.add(groupKey(view));
-        } else if (!inStory(view) && partOf(view) != Part.EVENTS && partOf(view) != Part.FINDS) {
+        } else if (!inStory(view) && partOf(view) != Part.EVENTS && partOf(view) != Part.FINDS) {    // those parts are always open
             TradesView.Entry trade = tradeOf(groupKey(view));
             if (trade == null)
                 JournalMemory.openGivers.add(groupKey(view));
@@ -238,7 +301,7 @@ final class JournalTree {
                     JournalMemory.flippedMissions.add(freightKey(trade));
             }
         }
-        for (StoryView.Part part : story.parts())
+        for (StoryView.Part part : story.parts())      // and the mission holding it, if folded
             if ((part.quests().contains(view.id()) || storyQuests(part.quests()).contains(view)) && !missionOpen("story:", part, !part.done()))
                 {
                 String key = "story:" + part.title().key();
@@ -247,6 +310,7 @@ final class JournalTree {
             }
     }
 
+    /** The first group (road, then work) with a quest under way, else the first group, else none. */
     @Nullable
     private String defaultGiver() {
         List<String> order = giverOrder();
@@ -256,6 +320,7 @@ final class JournalTree {
         return order.isEmpty() ? null : order.get(0);
     }
 
+    /** By part; in each, givers with active quests first, then by name, "Other" last. */
     private List<String> giverOrder() {
         List<String> ids = new ArrayList<>(groups.keySet());
         ids.sort((a, b) -> {
@@ -270,6 +335,7 @@ final class JournalTree {
         return ids;
     }
 
+    /** By part, the trades before the other work, then "Other" last; 0 when the two groups tie on both. */
     private static int compareParts(String a, String b) {
         if (Part.ofKey(a) != Part.ofKey(b))
             return Part.ofKey(a).compareTo(Part.ofKey(b));
@@ -280,6 +346,7 @@ final class JournalTree {
         return 0;
     }
 
+    /** The quests under way in a group, without the long accounts: those stay open for most of the game. */
     private int active(String giver) {
         int n = 0;
         for (QuestView view : groups.getOrDefault(giver, List.of()))
@@ -306,6 +373,7 @@ final class JournalTree {
         return views.isEmpty() ? null : views.get(0).id();
     }
 
+    /** The giver's face from its skin; else its own icon; else the first icon one of its quests has; else nothing ("Other"). */
     @Nullable
     private Rows.Face face(String key) {
         TradesView.Entry trade = tradeOf(key);
@@ -323,6 +391,9 @@ final class JournalTree {
         return null;
     }
 
+    // --- rows ---
+
+    /** The tree: a row per giver, and under an open giver its quests. A search shows only the matching quests, every giver open. */
     private List<ScrollList.Row> rows() {
         if (albumMode)
             return albumRows();
@@ -338,7 +409,7 @@ final class JournalTree {
         Component part = null;
         for (String giver : giverOrder()) {
             if (Part.ofKey(giver) == Part.GUIDE || Part.ofKey(giver) == Part.EVENTS || Part.ofKey(giver) == Part.FINDS
-                    || isTrade(giver))
+                    || isTrade(giver))   // already above
                 continue;
             List<QuestView> views = groups.get(giver);
             if (searching)
@@ -355,7 +426,7 @@ final class JournalTree {
             if (open)
                 questRows(rows, views);
         }
-        if (!pinnedOnly)
+        if (!pinnedOnly)   // a completed quest is never pinned
             completedRows(rows, searching);
         if (rows.isEmpty())
             rows.addAll(Rows.wrap(font, Component.translatable(pinnedOnly && query.isEmpty() ? "frontier_quests.gui.pinned.none"
@@ -364,6 +435,10 @@ final class JournalTree {
         return rows;
     }
 
+    /**
+     * Information, on top of everything: the guide pages not yet read, in the order of the file, with no
+     * giver row. A page read is completed and goes to the archive, so once all are read the part has no rows and no header.
+     */
     private void guideRows(List<ScrollList.Row> rows, boolean searching, boolean pinnedOnly) {
         List<QuestView> pages = inPart(Part.GUIDE, searching, pinnedOnly);
         if (pages.isEmpty())
@@ -373,6 +448,7 @@ final class JournalTree {
                 .forEach(view -> rows.add(questRow(view, 1)));
     }
 
+    /** The quests under way of a part that lists them without their givers, only the matching ones in a search. */
     private List<QuestView> inPart(Part part, boolean searching, boolean pinnedOnly) {
         List<QuestView> quests = new ArrayList<>();
         for (Map.Entry<String, List<QuestView>> group : groups.entrySet())
@@ -387,6 +463,12 @@ final class JournalTree {
         return label.getString().toLowerCase(Locale.ROOT).contains(query);
     }
 
+    // --- the events, the finds and the news of the collections ---
+
+    /**
+     * The events: the event quests under way (a mission stays in the story, and a click here opens it), then
+     * the next day of each event of the calendar, gold on the day itself. These only say the name and the day: no page to open.
+     */
     private void eventRows(List<ScrollList.Row> rows, boolean searching, boolean pinnedOnly) {
         List<ScrollList.Row> part = new ArrayList<>();
         if (!searching)
@@ -417,6 +499,7 @@ final class JournalTree {
         rows.addAll(content);
     }
 
+    /** A line for each collection with something new: a full page to show to its keeper, or pieces not yet looked at. */
     private void collectionRows(List<ScrollList.Row> rows, boolean pinnedOnly) {
         if (pinnedOnly || !story.present())
             return;
@@ -432,6 +515,7 @@ final class JournalTree {
         rows.addAll(part);
     }
 
+    /** "Collection complete: show it to Alden", or "New piece: ...", with its item; a click opens its shelf. Null if a search leaves it out. */
     @Nullable
     private ScrollList.Row noticeRow(CollectionNotice notice) {
         AlbumView.Page page = notice.page();
@@ -452,12 +536,14 @@ final class JournalTree {
         });
     }
 
+    /** The page of this piece (or this page) is on the screen: its pieces are no longer new. */
     void markSeen(String id) {
         AlbumView.Page page = pageOf(id);
         if (page != null)
             JournalMemory.seen(page);
     }
 
+    /** How far down the list the page of this piece (or this page) begins. */
     int shelfTop(String id) {
         AlbumView.Page page = pageOf(id);
         return page == null ? 0 : shelfTops.getOrDefault(page.id(), 0);
@@ -471,6 +557,7 @@ final class JournalTree {
 
     private ScrollList.Row giverRow(String giver, boolean open, boolean searching) {
         int n = active(giver);
+        // collections show no count, but a giver with collection quests under way is not greyed
         boolean busy = n > 0 || groups.getOrDefault(giver, List.of()).stream()
                 .anyMatch(view -> view.dyn().status() == QuestStatus.ACTIVE || JournalPages.isOffer(view));
         Component label = Component.literal(open ? "▾ " : "▸ ").append(giverLabel(giver));
@@ -478,6 +565,7 @@ final class JournalTree {
                 giverLabel(giver), list.width(), 0, () -> toggle(JournalMemory.openGivers, giver, searching));
     }
 
+    /** Flips a group open or closed (not while searching, when everything is open) and rebuilds the rows. */
     private void toggle(java.util.Set<String> open, String key, boolean searching) {
         if (searching)
             return;
@@ -486,6 +574,11 @@ final class JournalTree {
         refresh(false);
     }
 
+    /**
+     * A giver's current quests: active (main first), then what a giver of the journal offers, then greyed
+     * previews (a missing piece of a collection with its label under it); for an op in creative, who is
+     * sent every quest of the book, then also the ones locked, greyed, in book order.
+     */
     private void questRows(List<ScrollList.Row> rows, List<QuestView> views) {
         List<QuestView> active = new ArrayList<>(), offers = new ArrayList<>(), preview = new ArrayList<>(), untaken = new ArrayList<>();
         for (QuestView view : views) {
@@ -502,17 +595,23 @@ final class JournalTree {
         for (List<QuestView> group : List.of(active, offers, preview, untaken))
             for (QuestView view : group) {
                 rows.add(questRow(view, 1));
-                if (view.info().teaser() && !view.info().subtitle().isEmpty())
+                if (view.info().teaser() && !view.info().subtitle().isEmpty())   // the album: where the piece is found
                     rows.addAll(Rows.wrap(font, Component.empty().append(view.info().subtitleText(ClientJournal.CONTEXT))
                             .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC), list.width() - 6, 2 * INDENT + 4, null));
             }
     }
 
+    /**
+     * Completed quests are one section at the bottom of the tree, set apart by a gap. Inside it the quests are sorted
+     * like the ones under way: by part and, in each part, by giver, each giver a row of its own that opens on its
+     * completed quests.
+     */
     private void completedRows(List<ScrollList.Row> rows, boolean searching) {
         int start = rows.size();
         completedSection(rows, searching);
         if (start == 0 || rows.size() == start)
             return;
+        // the completed quests sit at the foot of the column when the tree is short, else 10 px below it
         int above = 0, below = 0;
         for (int i = 0; i < rows.size(); i++)
             if (i < start) above += rows.get(i).height();
@@ -562,6 +661,13 @@ final class JournalTree {
         }
     }
 
+    // --- the trades ---
+
+    /**
+     * The trades: first those with something to do, then those that wait ({@link #tradeRank}), each in the
+     * order of the pack, with its grade, its quests under way and, when there are none, how to go on. A search
+     * or the pinned-only filter shows only the trades with a matching quest, without the rest.
+     */
     private void tradeRows(List<ScrollList.Row> rows, boolean searching, boolean pinnedOnly) {
         boolean first = true;
         for (TradesView.Entry trade : trades.trades().stream().sorted(Comparator.comparingInt(this::tradeRank)).toList()) {
@@ -579,7 +685,7 @@ final class JournalTree {
             if (!open)
                 continue;
             boolean talk = trade.step().kind() == TradesView.Kind.TALK;
-            if (!searching && talk)
+            if (!searching && talk)     // who to talk to is the thing to do next: on top
                 stepRow(rows, trade);
             questRows(rows, views.stream().filter(view -> !isFreight(view)).toList());
             if (!searching) {
@@ -591,6 +697,7 @@ final class JournalTree {
         }
     }
 
+    /** The freight, at the foot of a trade: its long accounts, folded unless opened by hand. */
     private void freightRows(List<ScrollList.Row> rows, TradesView.Entry trade, List<QuestView> accounts, boolean searching) {
         if (accounts.isEmpty())
             return;
@@ -607,6 +714,7 @@ final class JournalTree {
         return "trade_freight:" + trade.id();
     }
 
+    /** A long account standing in its trade; until the trade shows, it is like any other work. */
     private boolean isFreight(QuestView view) {
         TradesView.Entry trade = trades.withQuest(view.id());
         return trade != null && trade.freight().contains(view.id());
@@ -614,6 +722,7 @@ final class JournalTree {
 
     private static final int WAITING = 2;
 
+    /** Where a trade stands: 0 with quests under way, 1 with a step to take now, 2 while it waits, 3 when it is done. */
     private int tradeRank(TradesView.Entry trade) {
         if (underWay(trade) > 0)
             return 0;
@@ -624,6 +733,7 @@ final class JournalTree {
         };
     }
 
+    /** How many quests of the trade are under way, its long accounts apart, in whatever part of the journal they stand. */
     private int underWay(TradesView.Entry trade) {
         return active(Part.WORK.key(TRADE + trade.id())) + (int) inStory(trade).stream().filter(view -> view.dyn().status() == QuestStatus.ACTIVE).count() + inPart(Part.EVENTS, trade).size()
                 + inPart(Part.FINDS, trade).size();
@@ -633,6 +743,7 @@ final class JournalTree {
         return Component.literal(Texts.translate(trade.key(), trade.english()));
     }
 
+    /** "Blacksmith · Striker (1/4)", and how many quests of it are under way; the tooltip says which grade it is. A trade done is ticked. */
     private ScrollList.Row tradeRow(TradesView.Entry trade, boolean open, boolean searching) {
         String key = Part.WORK.key(TRADE + trade.id());
         boolean done = trade.step().kind() == TradesView.Kind.DONE;
@@ -655,6 +766,7 @@ final class JournalTree {
                 });
     }
 
+    /** A trade shows its rows unless folded by hand; one done is folded unless opened by hand. */
     private static boolean tradeOpen(TradesView.Entry trade) {
         return (trade.step().kind() != TradesView.Kind.DONE) != JournalMemory.flippedMissions.contains(foldKey(trade));
     }
@@ -668,26 +780,31 @@ final class JournalTree {
         return (trade.step().kind() == TradesView.Kind.DONE ? "trade_done:" : "trade:") + trade.id();
     }
 
+    /** The missions of the story part that belong to the trade. */
     private List<QuestView> inStory(TradesView.Entry trade) {
         return storyQuests(trade.quests());
     }
 
+    /** The quests under way of the trade that stand in this part: the events, the finds. */
     private List<QuestView> inPart(Part part, TradesView.Entry trade) {
         return inPart(part, false, false).stream().filter(view -> trade.quests().contains(view.id())).toList();
     }
 
+    /** Where its missions, its event quests and its finds are: they stand in the parts above, and a click here opens their page. */
     private void elsewhereRows(List<ScrollList.Row> rows, TradesView.Entry trade) {
         inStory(trade).forEach(view -> rows.add(elsewhereRow("frontier_quests.gui.trade.in_story", view)));
         inPart(Part.EVENTS, trade).forEach(view -> rows.add(elsewhereRow("frontier_quests.gui.trade.in_events", view)));
         inPart(Part.FINDS, trade).forEach(view -> rows.add(elsewhereRow("frontier_quests.gui.trade.in_finds", view)));
     }
 
+    /** "In the Story: ...": a quest that stands in another part; a click opens its page. */
     private ScrollList.Row elsewhereRow(String key, QuestView view) {
         Component label = Component.translatable(key, view.info().titleText(ClientJournal.CONTEXT));
         return Rows.treeEntry(font, label, view.dyn().mission() ? Rows.GOLD : Rows.TEXT, false, null, null, null, label, list.width(), INDENT,
                 () -> onSelect.accept(view.id()));
     }
 
+    /** How to go on: who to talk to, the quest to finish first (a click opens it), the chapter to wait for, or nothing for now. */
     private void stepRow(List<ScrollList.Row> rows, TradesView.Entry trade) {
         TradesView.Step step = trade.step();
         switch (step.kind()) {
@@ -700,7 +817,7 @@ final class JournalTree {
                 Component label = Component.translatable("frontier_quests.gui.trade.finish", first.info().titleText(ClientJournal.CONTEXT));
                 rows.add(Rows.treeEntry(font, label, Rows.TEXT, false, null, null, null, label, list.width(), INDENT,
                         () -> {
-                            if (!first.info().collection())
+                            if (!first.info().collection())     // its page is in the Collections tab
                                 onSelect.accept(step.quest());
                         }));
             }
@@ -710,6 +827,7 @@ final class JournalTree {
         }
     }
 
+    /** Whether the trade already lists an offer of this giver of the journal: the row that says one is waiting adds nothing. */
     private boolean offerListed(TradesView.Entry trade, String giver) {
         return java.util.stream.Stream.concat(groups.getOrDefault(Part.WORK.key(TRADE + trade.id()), List.of()).stream(), inStory(trade).stream())
                 .anyMatch(view -> isOfferOf(view, giver));
@@ -723,6 +841,15 @@ final class JournalTree {
         return Rows.treeEntry(font, label, Rows.MUTED, false, null, null, null, label, list.width(), INDENT, () -> {});
     }
 
+    // --- the Album ---
+
+    /**
+     * The Collections tab: a row per collection opened, in
+     * book order, with how many places are filled; open, its case of shelves ({@link CollectionShelves}), a cell per piece
+     * in the order of the collection: the pieces on the shelf stand in their cells, the missing ones leave them empty. A
+     * full collection waiting to be shown is gold, one shown is ticked. A search keeps the collections that match and
+     * marks the matching cells. Collection quests on no page (none in the pack) come last.
+     */
     private List<ScrollList.Row> albumRows() {
         boolean searching = !query.isEmpty();
         List<ScrollList.Row> rows = new ArrayList<>();
@@ -767,8 +894,12 @@ final class JournalTree {
         return rows;
     }
 
+    /**
+     * The cell of a piece: on the shelf once its quest is completed, in the shade while found and not yet shown, its
+     * item greyed when missing. The tooltip says the title the journal already shows for it.
+     */
     private static CollectionShelves.Cell cell(String id, @Nullable QuestView piece, boolean match, String icon) {
-        if (piece == null)
+        if (piece == null)      // not in the journal at all: its item greyed in a place that cannot be opened
             return new CollectionShelves.Cell(id, greyIcon(icon), CollectionShelves.State.EMPTY, null, false);
         QuestStatus status = piece.dyn().status();
         CollectionShelves.State state = piece.info().teaser() ? CollectionShelves.State.EMPTY
@@ -778,12 +909,17 @@ final class JournalTree {
         return new CollectionShelves.Cell(id, shown, state, piece.info().titleText(ClientJournal.CONTEXT), match);
     }
 
+    /** The item of a missing piece, from the id the album sends; empty when unknown. */
     private static ItemStack greyIcon(String icon) {
         ResourceLocation key = icon.isEmpty() ? null : ResourceLocation.tryParse(icon);
         return key == null ? ItemStack.EMPTY
                 : net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(key).map(ItemStack::new).orElse(ItemStack.EMPTY);
     }
 
+    /**
+     * A page of the Album: its title, the places filled out of all, gold when full and waiting to be shown, ticked once
+     * shown. A click selects the page; a click on the page already selected folds it or opens it.
+     */
     private ScrollList.Row pageRow(AlbumView.Page page, QuestView collector, List<QuestView> pieces, boolean open) {
         Component title = collector.info().titleText(ClientJournal.CONTEXT);
         long filled = pieces.stream().filter(view -> view.dyn().status() == QuestStatus.COMPLETED).count();
@@ -800,6 +936,13 @@ final class JournalTree {
                 });
     }
 
+    // --- the story part ---
+
+    /**
+     * The story part, on top: the chapter reached, each mission with its quests under way and who has its next step, the
+     * missions of the story that belong to no mission shown, then the closed chapters (folded). A search or the
+     * pinned-only filter shows only the matching missions under way, without the rest.
+     */
     private void storyRows(List<ScrollList.Row> rows, boolean searching, boolean pinnedOnly) {
         if (!story.present())
             return;
@@ -826,11 +969,12 @@ final class JournalTree {
             boolean open = !titled || missionOpen("story:", part, !part.done());
             if (titled)
                 rows.add(missionRow("story:", part, open, INDENT));
-            if (!open) {
+            if (!open) {   // folded: its quests stay inside it, not listed loose below
                 shown.addAll(part.quests());
                 storyQuests(part.quests()).forEach(view -> shown.add(view.id()));
                 continue;
             }
+            // what to do now comes first: who to talk to, the quests under way, then those done to read again
             for (String giver : part.givers())
                 rows.add(nextStepRow(giver, depth));
             for (QuestView view : storyQuests(part.quests()))
@@ -840,30 +984,38 @@ final class JournalTree {
                 if (done.containsKey(id) && shown.add(id))
                     rows.add(questRow(done.get(id), depth));
         }
-        for (QuestView view : storyQuests.values())
+        for (QuestView view : storyQuests.values())     // a mission under way no part named (past the last chapter written)
             if (shown.add(view.id()))
                 rows.add(questRow(view, 1));
         pastRows(rows);
     }
 
+    /** "Chapter 4 · New Neighbors", "Prologue · The End of the Line": in the language of the stories. */
     private static Component chapterLabel(StoryView.Title chapter) {
         String title = Texts.translate(chapter.key(), chapter.english());
         return chapter.number() == 0 ? Component.translatable("frontier_quests.gui.story.prologue", title)
                 : Component.translatable("frontier_quests.gui.story.chapter", chapter.number(), title);
     }
 
+    /**
+     * Whether a mission shows its quests: by default the missions under way are open and the ones done folded (in the
+     * closed chapters all open, the chapter being folded already); a click flips it and the journal remembers.
+     */
     private static boolean missionOpen(String where, StoryView.Part part, boolean byDefault) {
         return byDefault != JournalMemory.flippedMissions.contains(where + part.title().key());
     }
 
+    /** A mission's title, folding its quests; a mission done is ticked and greyed. Not a quest: its quests are the rows under it. */
     private ScrollList.Row missionRow(String where, StoryView.Part part, boolean open, int indent) {
         Component title = Component.literal(Texts.translate(part.title().key(), part.title().english()));
         Component label = Component.literal(open ? "▾ " : "▸ ").append(part.done() ? Component.literal("✔ ").append(title) : title);
+        // how many of its quests are still to do, as the givers' rows show it, folded or not
         long toDo = storyQuests(part.quests()).size();
         return Rows.treeEntry(font, label, part.done() ? Rows.MUTED : Rows.TEXT, false, null, toDo > 0 ? String.valueOf(toDo) : null, null, title,
                 list.width(), indent, () -> toggle(JournalMemory.flippedMissions, where + part.title().key(), false));
     }
 
+    /** The next step waits in the journal itself: a click opens the offer. */
     private ScrollList.Row nextOfferRow(String giver, int depth) {
         Component label = Component.translatable("frontier_quests.gui.story.next_offer");
         return Rows.treeEntry(font, label, Rows.GOLD, false, null, null, null, label, list.width(), depth * INDENT,
@@ -871,6 +1023,10 @@ final class JournalTree {
                         .filter(view -> isOfferOf(view, giver)).findFirst().ifPresent(view -> onOpen.accept(view.id())));
     }
 
+    /**
+     * Who has the next step of a mission with nothing under way: the giver's face and name, never the quest. In gold, the
+     * thing to do next in the story.
+     */
     private ScrollList.Row nextStepRow(String giver, int depth) {
         if (ClientJournal.journalGivers().has(giver))
             return nextOfferRow(giver, depth);
@@ -881,6 +1037,10 @@ final class JournalTree {
                 null, null, label, list.width(), depth * INDENT, () -> {});
     }
 
+    /**
+     * The closed chapters, folded under one row; each chapter folded too, opening on its missions and, under each, the
+     * quests of it the player completed (the same pages as in "Done"), to read them again.
+     */
     private void pastRows(List<ScrollList.Row> rows) {
         if (story.past().isEmpty())
             return;
@@ -919,6 +1079,7 @@ final class JournalTree {
         }
     }
 
+    /** Everything a player can read of a quest, in lower case; built once per quest until the journal changes. */
     private String searchable(QuestView view) {
         return searchText.computeIfAbsent(view.id(), id -> {
             QuestInfo info = view.info();
@@ -926,7 +1087,7 @@ final class JournalTree {
             if (!info.teaser()) {
                 text.append('\n').append(info.subtitleText(ClientJournal.CONTEXT).getString())
                         .append('\n').append(info.descriptionText(ClientJournal.CONTEXT).getString());
-                for (int i = 0, shown = info.shownTasks(view.dyn()); i < shown; i++)
+                for (int i = 0, shown = info.shownTasks(view.dyn()); i < shown; i++)   // not the tasks still kept for their turn
                     text.append('\n').append(info.taskLabel(i, ClientJournal.CONTEXT).getString());
             }
             return text.toString().toLowerCase(Locale.ROOT);
@@ -942,7 +1103,7 @@ final class JournalTree {
         if (info.teaser() || dyn.status() != QuestStatus.ACTIVE && dyn.status() != QuestStatus.COMPLETED && !JournalPages.isOffer(view)) {
             color = Rows.MUTED;
             label = title;
-        } else if (JournalPages.isOffer(view)) {
+        } else if (JournalPages.isOffer(view)) {     // of a giver of the journal: to be read and accepted here
             color = 0xFFFFE08A;
             label = Component.literal("! ").append(title);
         } else if (dyn.status() == QuestStatus.COMPLETED) {

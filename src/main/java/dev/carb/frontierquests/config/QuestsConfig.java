@@ -3,7 +3,9 @@ package dev.carb.frontierquests.config;
 import dev.carb.frontierquests.api.client.ui.TextSize;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
+/** The mod's settings: the common (server) options and the client options of the HUD tracker and the journal. */
 public final class QuestsConfig {
+    /** Where the HUD tracker sits. */
     public enum HudSide { LEFT, RIGHT }
 
     private static final ModConfigSpec.Builder COMMON = new ModConfigSpec.Builder();
@@ -47,18 +49,22 @@ public final class QuestsConfig {
 
     private QuestsConfig() {}
 
+    /** Real days without a login after which a colony member stops counting (14 until the config is loaded). */
     public static int inactiveDays() {
         return COMMON_SPEC.isLoaded() ? INACTIVE_DAYS.get() : 14;
     }
 
+    /** The journal's text size: one step smaller until the config is loaded. */
     public static TextSize journalTextSize() {
         return CLIENT_SPEC.isLoaded() ? JOURNAL_TEXT_SIZE.get() : TextSize.SMALLER;
     }
 
+    /** The pinned quests list's text size: normal until the config is loaded. */
     public static TextSize hudTextSize() {
         return CLIENT_SPEC.isLoaded() ? HUD_TEXT_SIZE.get() : TextSize.NORMAL;
     }
 
+    /** Whether to give the journal: true until the config is loaded (a test server may not have loaded it). */
     public static boolean giveJournal() {
         return !COMMON_SPEC.isLoaded() || GIVE_JOURNAL_ON_FIRST_JOIN.get();
     }

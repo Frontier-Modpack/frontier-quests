@@ -11,6 +11,10 @@ import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Block;
 
+/**
+ * Right-click a block (optionally one at {@code pos}, optionally holding {@code item}).
+ * <p>JSON fields: "block", "pos" (optional), "item" (optional item matcher).
+ */
 public record UseBlockTask(RegistryMatcher<Block> block, Optional<BlockPos> pos, Optional<ItemMatcher> item) implements TaskDef {
     public static final TaskType<UseBlockTask> TYPE = new TaskType<>(FrontierQuests.id("use_block"), RecordCodecBuilder.mapCodec(i -> i.group(
             RegistryMatcher.BLOCK.fieldOf("block").forGetter(UseBlockTask::block),

@@ -23,25 +23,35 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
+/**
+ * The "New quest!" toast: when a quest becomes OFFERED ({@code QuestOfferedEvent}) its owner's online members are told
+ * who has work for them. Offers are only <em>collected</em> when they happen and sent at the end of the tick, one toast
+ * per player and giver: a burst (a quest that opens eight others) is one toast, "the farmer has 8 new quests".
+ * Server thread only; a tick without offers costs an isEmpty.
+ */
 public final class OfferedToasts {
+    /** The quests one giver offered a player in one tick. {@code giver} is "" for quests without one. */
     public record Batch(String giver, List<Quest> quests) {}
 
     private static final Map<UUID, Map<String, List<Quest>>> PENDING = new LinkedHashMap<>();
 
     private OfferedToasts() {}
 
+    /** A quest was offered to this player: queue it if they are online. */
     public static void onOffered(MinecraftServer server, UUID owner, Quest quest) {
         ServerPlayer player = server.getPlayerList().getPlayer(owner);
         if (player != null && Net.canReceive(player))
             add(player.getUUID(), quest);
     }
 
+    /** Queues one offer for a player. */
     public static void add(UUID player, Quest quest) {
         List<Quest> list = PENDING.computeIfAbsent(player, k -> new LinkedHashMap<>()).computeIfAbsent(Givers.offeredBy(quest).orElse(""), k -> new ArrayList<>());
         if (list.stream().noneMatch(q -> q.id().equals(quest.id())))
             list.add(quest);
     }
 
+    /** Hands every player's batches (one per giver, offers in the order they came) to {@code out} and forgets them. */
     public static void drain(BiConsumer<UUID, Batch> out) {
         if (PENDING.isEmpty())
             return;
@@ -51,10 +61,12 @@ public final class OfferedToasts {
             player.getValue().forEach((giver, quests) -> out.accept(player.getKey(), new Batch(giver, List.copyOf(quests))));
     }
 
+    /** The server stopped: the offers not sent yet are dropped. */
     public static void clear() {
         PENDING.clear();
     }
 
+    /** End of tick: sends the toasts. */
     public static void tick(MinecraftServer server) {
         drain((id, batch) -> {
             ServerPlayer player = server.getPlayerList().getPlayer(id);
@@ -63,10 +75,15 @@ public final class OfferedToasts {
         });
     }
 
+    /** The toast for a batch: the giver's name, how many, and the first quest (its title and icon). */
     public static JournalPackets.OfferedToast packet(Batch batch) {
         return packet(batch, choice -> false);
     }
 
+    /**
+     * The same, where the answers of a choice that is {@code open} for the player (at least two of them offered) count
+     * as one offer, under the choice's title and icon.
+     */
     public static JournalPackets.OfferedToast packet(Batch batch, Predicate<QuestChoice> open) {
         Quest first = batch.quests().get(0);
         Component name = batch.giver().isEmpty() ? Component.empty()
@@ -86,6 +103,7 @@ public final class OfferedToasts {
                 QuestText.base(first.line(), first.id()), first.title());
     }
 
+    /** Whether at least two answers of the choice are offered to the player now: it is offered as one. */
     private static boolean openFor(ServerPlayer player, QuestChoice choice) {
         int offered = 0;
         for (String id : choice.quests()) {

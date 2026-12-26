@@ -26,6 +26,10 @@ import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import org.slf4j.Logger;
 
+/**
+ * Frontier Quests: a quest engine. Quests are defined by datapacks, offered by givers (usually NPCs of another mod)
+ * and accepted and tracked by each player on their own. Other mods use the {@code api} packages.
+ */
 @Mod(FrontierQuests.MODID)
 public class FrontierQuests {
     public static final String MODID = "frontier_quests";
@@ -39,6 +43,7 @@ public class FrontierQuests {
         LOGGER.info("Frontier Quests loaded");
     }
 
+    /** Registries, built-in quest types, networking and the runtime hooks (common code, both sides). */
     private static void registerContent(IEventBus modBus) {
         QuestItems.register(modBus);
         dev.carb.frontierquests.registry.QuestComponents.register(modBus);
@@ -51,17 +56,23 @@ public class FrontierQuests {
         QuestRuntime.register();
     }
 
+    /**
+     * Lifecycle and game event listeners. Only common classes are touched here, so a dedicated server never
+     * loads client code (the client side registers itself from its own {@code @EventBusSubscriber}s).
+     */
     private static void registerListeners(IEventBus modBus) {
+        // other mods have added their types in their constructors or common setup by now
         modBus.addListener(FMLLoadCompleteEvent.class, e -> QuestRegistries.freeze());
-        NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, GiverLoader::onAddReloadListeners);
+        NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, GiverLoader::onAddReloadListeners);   // before the quests, checked against them
         NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, QuestLoader::onAddReloadListeners);
         WorldChecks.register(NeoForge.EVENT_BUS);
-        dev.carb.frontierquests.story.StoryLoader.register(NeoForge.EVENT_BUS);
+        dev.carb.frontierquests.story.StoryLoader.register(NeoForge.EVENT_BUS);   // after the quests: the chapters read them
         dev.carb.frontierquests.trade.TradeLoader.register(NeoForge.EVENT_BUS);
-        dev.carb.frontierquests.progress.StoryProgress.register(NeoForge.EVENT_BUS);
+        dev.carb.frontierquests.progress.StoryProgress.register(NeoForge.EVENT_BUS);   // chapters reached: login, /reload
         NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class, e -> QuestCommands.register(e.getDispatcher()));
     }
 
+    /** A resource location in this mod's namespace. */
     public static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath(MODID, path);
     }

@@ -19,6 +19,7 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
+/** Text and full-width illustrations, with the original styles and links preserved. */
 public final class IllustratedText {
     private IllustratedText() {}
 
@@ -60,6 +61,7 @@ public final class IllustratedText {
                 sh = image.getHeight();
                 found = true;
             } catch (IOException | RuntimeException ignored) {
+                // Missing art must not hide the text and objectives.
             }
             sourceW = sw;
             sourceH = sh;
@@ -96,6 +98,7 @@ public final class IllustratedText {
         }
     }
 
+    /** The drawings are brown ink on a clear ground: a sheet of paper behind them, or they vanish on the dark GUI. */
     private static final int PAPER = 0xFFE6D8B8, PAPER_EDGE = 0xFF8C7452;
 
     private static void drawImage(GuiGraphics g, ResourceLocation texture, int x, int y, int w, int h, int sourceW, int sourceH) {
@@ -109,6 +112,7 @@ public final class IllustratedText {
         g.pose().popPose();
     }
 
+    /** A GUI layer keeps the journal/NPC underneath, including its scroll position. */
     private static final class ImageScreen extends Screen {
         private final ResourceLocation texture;
         private final int sourceW, sourceH;

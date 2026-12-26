@@ -1,0 +1,660 @@
+{
+  "line": "test_views",
+  "title": "Test Views",
+  "giver": "test_vw_npc",
+  "quests": [
+    {
+      "id": "test_views/seeds",
+      "title": "Seeds for <hl>Tobin</hl>",
+      "subtitle": "Every field starts with a pocketful",
+      "main": true,
+      "description": "Bring <item:minecraft:wheat_seeds*8> to <npc:test_vw_npc>.\nSee <quest:test_views/other> at <pos:353,71,-18>. Press <key:key.sneak>.",
+      "icon": "minecraft:wheat_seeds",
+      "deliver": {
+        "consume": true
+      },
+      "tasks": [
+        {
+          "type": "item",
+          "item": "minecraft:wheat_seeds",
+          "count": 8
+        }
+      ],
+      "rewards": [
+        {
+          "type": "item",
+          "item": "minecraft:copper_ingot",
+          "count": 3
+        },
+        {
+          "type": "xp",
+          "amount": 5
+        },
+        {
+          "type": "xp",
+          "amount": 2,
+          "levels": true
+        },
+        {
+          "type": "loot_table",
+          "table": "frontier_quests:gift"
+        },
+        {
+          "type": "unlock",
+          "items": [
+            "minecraft:diamond"
+          ]
+        },
+        {
+          "type": "command",
+          "command": "say hidden"
+        },
+        {
+          "type": "trigger",
+          "id": "test_vw:hidden"
+        }
+      ]
+    },
+    {
+      "id": "test_views/tasks",
+      "title": "Task zoo",
+      "tasks": [
+        {
+          "type": "talk",
+          "giver": "test_vw_target"
+        },
+        {
+          "type": "location",
+          "pos": [
+            100,
+            64,
+            200
+          ],
+          "radius": 3
+        },
+        {
+          "type": "item",
+          "item": "#minecraft:planks",
+          "count": 4,
+          "title": "Four <hl>planks</hl> of any wood"
+        },
+        {
+          "type": "deliver",
+          "item": "minecraft:bread",
+          "count": 2,
+          "consume": false
+        },
+        {
+          "type": "deliver",
+          "item": "minecraft:stick",
+          "count": 5
+        },
+        {
+          "type": "trigger",
+          "id": "test_vw:go"
+        },
+        {
+          "type": "counter",
+          "id": "test_vw:count",
+          "count": 1000
+        },
+        {
+          "type": "kill",
+          "entity": "minecraft:zombie",
+          "count": 3
+        },
+        {
+          "type": "break_block",
+          "block": "minecraft:stone",
+          "count": 2
+        },
+        {
+          "type": "place_block",
+          "block": "#minecraft:logs",
+          "count": 2
+        },
+        {
+          "type": "craft",
+          "item": "minecraft:torch",
+          "count": 4
+        },
+        {
+          "type": "use_block",
+          "block": "minecraft:lever",
+          "pos": [
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "type": "quests",
+          "quests": [
+            "test_views/seeds",
+            "test_views/other"
+          ]
+        },
+        {
+          "type": "join"
+        },
+        {
+          "type": "checkmark"
+        },
+        {
+          "type": "region",
+          "id": "millbrook"
+        },
+        {
+          "type": "entity_at",
+          "entity": "minecraft:minecart",
+          "from": [
+            0,
+            0,
+            0
+          ],
+          "to": [
+            10,
+            10,
+            10
+          ]
+        },
+        {
+          "type": "buy",
+          "item": "minecraft:apple",
+          "count": 2
+        },
+        {
+          "type": "sell",
+          "item": "missing_mod:thing",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "test_views/other",
+      "title": "Optional <b>chore</b>",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:other"
+        }
+      ],
+      "repeat": {
+        "cooldown": "1d"
+      },
+      "icon": "minecraft:iron_pickaxe"
+    },
+    {
+      "id": "test_views/never_repeat",
+      "title": "Once only",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:once"
+        }
+      ]
+    },
+    {
+      "id": "test_views/never_pin",
+      "title": "No pin please",
+      "pin": "never",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:nopin"
+        }
+      ]
+    },
+    {
+      "id": "test_views/pre",
+      "title": "Coming later",
+      "requires": [
+        "test_views/seeds"
+      ],
+      "preview": true,
+      "description": "Secret text that previews must not carry.",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:later"
+        }
+      ]
+    },
+    {
+      "id": "test_views/hidden",
+      "title": "Hidden",
+      "requires": [
+        "test_views/seeds"
+      ],
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:hid"
+        }
+      ]
+    },
+    {
+      "id": "test_views/stranger",
+      "title": "A stranger's job",
+      "giver": "test_vw_stranger",
+      "preview": true,
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:strange"
+        }
+      ]
+    },
+    {
+      "id": "test_views/team_q",
+      "title": "Team job",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:team"
+        }
+      ]
+    },
+    {
+      "id": "test_views/personal_q",
+      "title": "Personal job",
+
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:personal"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_00",
+      "title": "Bulk 0",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 0",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk0"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_01",
+      "title": "Bulk 1",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 1",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk1"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_02",
+      "title": "Bulk 2",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 2",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk2"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_03",
+      "title": "Bulk 3",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 3",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk3"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_04",
+      "title": "Bulk 4",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 4",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk4"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_05",
+      "title": "Bulk 5",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 5",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk5"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_06",
+      "title": "Bulk 6",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 6",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk6"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_07",
+      "title": "Bulk 7",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 7",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk7"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_08",
+      "title": "Bulk 8",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 8",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk8"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_09",
+      "title": "Bulk 9",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 9",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk9"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_10",
+      "title": "Bulk 10",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 10",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk10"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_11",
+      "title": "Bulk 11",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 11",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk11"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_12",
+      "title": "Bulk 12",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 12",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk12"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_13",
+      "title": "Bulk 13",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 13",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk13"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_14",
+      "title": "Bulk 14",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 14",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk14"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_15",
+      "title": "Bulk 15",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 15",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk15"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_16",
+      "title": "Bulk 16",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 16",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk16"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_17",
+      "title": "Bulk 17",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 17",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk17"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_18",
+      "title": "Bulk 18",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 18",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk18"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_19",
+      "title": "Bulk 19",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 19",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk19"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_20",
+      "title": "Bulk 20",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 20",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk20"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_21",
+      "title": "Bulk 21",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 21",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk21"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_22",
+      "title": "Bulk 22",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 22",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk22"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_23",
+      "title": "Bulk 23",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 23",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk23"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_24",
+      "title": "Bulk 24",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 24",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk24"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_25",
+      "title": "Bulk 25",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 25",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk25"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_26",
+      "title": "Bulk 26",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 26",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk26"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_27",
+      "title": "Bulk 27",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 27",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk27"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_28",
+      "title": "Bulk 28",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 28",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk28"
+        }
+      ]
+    },
+    {
+      "id": "test_views/bulk_29",
+      "title": "Bulk 29",
+      "giver": "test_vw_bulk",
+      "pin": "never",
+      "description": "Padding 29",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_vw:bulk29"
+        }
+      ]
+    }
+  ]
+}

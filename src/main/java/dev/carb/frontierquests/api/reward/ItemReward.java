@@ -8,6 +8,10 @@ import dev.carb.frontierquests.api.ValidationContext;
 import dev.carb.frontierquests.api.match.ItemSpec;
 import dev.carb.frontierquests.api.quest.Codecs;
 
+/**
+ * Gives items; a full inventory drops them at the player's feet.
+ * <p>JSON fields: "item" (item spec), "count" (default 1).
+ */
 public record ItemReward(ItemSpec item, int count) implements RewardDef {
     public static final RewardType<ItemReward> TYPE = new RewardType<>(FrontierQuests.id("item"), RecordCodecBuilder.mapCodec(i -> i.group(
             ItemSpec.CODEC.fieldOf("item").forGetter(ItemReward::item),

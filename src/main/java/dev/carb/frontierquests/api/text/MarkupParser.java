@@ -16,9 +16,16 @@ import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
+/**
+ * The scanner behind {@link Markup#parse}: walks the text, keeps the stack of open formatting tags and appends styled
+ * runs to the output. Formatting tags ({@code hl b i u color zone}) live here; the tags that produce a piece of text
+ * of their own ({@code item tag npc pos key quest weight area}) are built by {@link MarkupLeaves}.
+ * Never throws: anything that is not a well formed known tag stays plain text.
+ */
 final class MarkupParser {
     private static final int MAX_TAG = 120;
 
+    /** An open formatting tag; a zone carries its click (null when the map does not know it). */
     private record Open(String name, @Nullable TextColor color, @Nullable ClickEvent click) {
         Open(String name, @Nullable TextColor color) {
             this(name, color, null);
@@ -69,6 +76,7 @@ final class MarkupParser {
         flush();
     }
 
+    /** Handles the text between '<' and '>'; false if it is not a well formed known tag (it then stays plain text). */
     private boolean applyTag(String body) {
         if (body.isEmpty())
             return false;
@@ -141,6 +149,7 @@ final class MarkupParser {
         return true;
     }
 
+    /** {@code <zone:id>} or {@code <zone:id:size>}: bold words whose click the installed {@link Markup.ZoneLinks} gives. */
     private boolean openZone(String arg) {
         String id = arg.strip(), size = "medium";
         int last = id.lastIndexOf(':');
@@ -153,7 +162,7 @@ final class MarkupParser {
         ClickEvent click;
         try {
             click = Markup.zoneLinks().click(id, size);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException e) { // a broken link loses its click, never the text
             click = null;
         }
         flush();
@@ -161,6 +170,7 @@ final class MarkupParser {
         return true;
     }
 
+    /** {@code <image:ns:textures/...png>}: an object marker the illustrated renderer reads, only when the context wants images. */
     private boolean image(@Nullable String arg) {
         ResourceLocation location = arg == null ? null : ResourceLocation.tryParse(arg);
         if (location == null || !location.getPath().startsWith("textures/")
@@ -172,6 +182,7 @@ final class MarkupParser {
         return true;
     }
 
+    /** The style of the open formatting tags: bold/italic/underline add up, the innermost colour wins. */
     private Style base() {
         Style style = Style.EMPTY;
         for (Open o : open)
@@ -181,7 +192,7 @@ final class MarkupParser {
                 case "u" -> style = style.withUnderlined(true);
                 case "zone" -> {
                     style = style.withBold(true);
-                    if (o.click() != null)
+                    if (o.click() != null)      // a link: its own colour and an underline, so it is not mistaken for a <b>
                         style = style.withColor(Markup.ZONE_LINK_COLOR).withUnderlined(true).withClickEvent(o.click()).withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
                                 Component.translatable("frontier_quests.markup.zone")));
                 }

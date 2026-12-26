@@ -19,9 +19,17 @@ import net.neoforged.neoforge.common.util.FakePlayer;
 import org.jetbrains.annotations.Nullable;
 import dev.carb.frontierquests.api.quest.ColonyMember;
 
+/**
+ * The roster of the world's players, called the colony: every real player who has logged into the world. A member is
+ * <em>active</em> while online
+ * or seen within the configured number of days; a {@code together} quest waits for all active members (see
+ * {@link Together}). Written only on login, logout and removal; activity is computed when asked, nothing ticks.
+ */
 public final class Colony extends SavedData {
     public static final String NAME = "frontier_colony";
 
+
+    /** What is stored for one member. */
     private static final class Entry {
         String name;
         long firstJoinGameTime;
@@ -36,6 +44,9 @@ public final class Colony extends SavedData {
                 new SavedData.Factory<>(Colony::new, Colony::load, null), NAME);
     }
 
+    // --- events ---
+
+    /** A real player logged in: they are a member (again), seen now. */
     public static void onLogin(ServerPlayer player) {
         if (player instanceof FakePlayer)
             return;
@@ -53,6 +64,7 @@ public final class Colony extends SavedData {
         colony.setDirty();
     }
 
+    /** A real player left: the last time they were seen. */
     public static void onLogout(ServerPlayer player) {
         if (player instanceof FakePlayer)
             return;
@@ -64,6 +76,12 @@ public final class Colony extends SavedData {
         colony.setDirty();
     }
 
+    // --- asking ---
+
+    /**
+     * The members, by name: the roster plus the real players online who are not in it (a world saved before the roster
+     * existed fills as players log in).
+     */
     public static List<ColonyMember> members(MinecraftServer server) {
         Colony colony = get(server);
         long now = System.currentTimeMillis();
@@ -81,10 +99,12 @@ public final class Colony extends SavedData {
         return list;
     }
 
+    /** The members a {@code together} quest waits for: the active ones. */
     public static List<ColonyMember> activeMembers(MinecraftServer server) {
         return members(server).stream().filter(ColonyMember::active).toList();
     }
 
+    /** The member with this name (any case) or this UUID text, or null. */
     @Nullable
     public static ColonyMember find(MinecraftServer server, String nameOrId) {
         String wanted = nameOrId.toLowerCase(Locale.ROOT);
@@ -94,6 +114,10 @@ public final class Colony extends SavedData {
         return null;
     }
 
+    /**
+     * Takes a member off the roster, so they no longer hold anybody back; they come back by logging in. Returns whether
+     * they were on it. A player online cannot be removed (they would still count).
+     */
     public static boolean remove(MinecraftServer server, UUID id) {
         if (server.getPlayerList().getPlayer(id) != null)
             return false;
@@ -103,6 +127,8 @@ public final class Colony extends SavedData {
         colony.setDirty();
         return true;
     }
+
+    // --- save and load ---
 
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {

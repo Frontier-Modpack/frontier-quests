@@ -14,6 +14,11 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import org.jetbrains.annotations.Nullable;
 
+/**
+ * "This registry entry, or any entry of this tag": {@code "minecraft:oak_log"} or {@code "#minecraft:logs"} in
+ * JSON. Holds the id and not the entry, so a quest that names an item of a mod that is not installed still
+ * loads (and never matches); the validator warns about it.
+ */
 public record RegistryMatcher<T>(ResourceKey<? extends Registry<T>> registry, @Nullable ResourceLocation id,
                                  @Nullable TagKey<T> tag) {
     public static final Codec<RegistryMatcher<Block>> BLOCK = codec(Registries.BLOCK);
@@ -51,6 +56,7 @@ public record RegistryMatcher<T>(ResourceKey<? extends Registry<T>> registry, @N
         return tag != null ? holder.is(tag) : holder.is(id);
     }
 
+    /** Whether the named entry exists; a tag counts as existing (tags are not loaded when quests are). */
     public boolean exists() {
         if (tag != null)
             return true;
@@ -58,6 +64,7 @@ public record RegistryMatcher<T>(ResourceKey<? extends Registry<T>> registry, @N
                 .map(r -> r.containsKey(id)).orElse(true);
     }
 
+    /** The JSON string form: the id, or {@code #tag}. */
     @Override
     public String toString() {
         return tag != null ? "#" + tag.location() : id.toString();

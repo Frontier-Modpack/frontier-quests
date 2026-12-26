@@ -17,9 +17,16 @@ import java.util.Optional;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
+/**
+ * A quest item lost on the way: a {@code talk} task with {@code gives} handed the
+ * player an item that a later {@code deliver} task of the same quest still waits for. If the player talks to that giver
+ * again and has none of it left (pockets and hand-over storage), the giver hands over another. Nothing to save: the
+ * missing item is the whole condition.
+ */
 final class LostGifts {
     private LostGifts() {}
 
+    /** Gives again the first lost gift of this giver; the quest it belongs to, or empty if nothing was missing. */
     static Optional<Quest> giveAgain(ServerPlayer player, String giver) {
         ActiveTasks idx = RuntimeIndex.get(player.server);
         if (!idx.has(TalkTask.TYPE))
@@ -38,6 +45,7 @@ final class LostGifts {
         return Optional.empty();
     }
 
+    /** Whether a later deliver task of the quest, open and not done, wants the gift and the player has none of it. */
     private static boolean waitsFor(ServerPlayer player, ActiveTasks.Entry entry, Gives gives) {
         ItemStack gift = gives.item().toStack(1);
         if (gift.isEmpty())
@@ -52,6 +60,11 @@ final class LostGifts {
         return false;
     }
 
+    /**
+     * The open deliver tasks of the quests under way for which the player carries fewer items than they still ask.
+     * Deliver tasks are in no index (nothing watches them), so the player's active quests are read: ask it on a click,
+     * never every tick.
+     */
     static List<DeliverTask> awaited(ServerPlayer player) {
         OwnerData owned = QuestProgress.get(player.server).owner(player.getUUID());
         if (owned == null)

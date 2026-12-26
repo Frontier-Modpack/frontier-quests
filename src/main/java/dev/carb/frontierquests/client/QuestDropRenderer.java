@@ -14,6 +14,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemDisplayContext;
 
+/** The quest's item icon, with an outlined yellow ! visible only to its intended owner. */
 public final class QuestDropRenderer extends EntityRenderer<QuestDropEntity> {
     public QuestDropRenderer(EntityRendererProvider.Context context) { super(context); }
 

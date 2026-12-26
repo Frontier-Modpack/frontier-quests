@@ -9,6 +9,12 @@ import dev.carb.frontierquests.api.ValidationContext;
 import dev.carb.frontierquests.api.quest.Requirement;
 import java.util.List;
 
+/**
+ * Complete these other quests (the summary quest of a collection). An entry written like a requirement taken
+ * ({@code "mines/pay_sacks@active"}) counts as soon as that quest is accepted (still under way, or completed): a
+ * lead in the journal that closes by itself when the player takes the quest it points to.
+ * <p>JSON fields: "quests" (list of quest ids, optionally with "@active").
+ */
 public record QuestsTask(List<String> quests) implements TaskDef {
     public static final TaskType<QuestsTask> TYPE = new TaskType<>(FrontierQuests.id("quests"), RecordCodecBuilder.mapCodec(i -> i.group(
             Codec.STRING.listOf().fieldOf("quests").forGetter(QuestsTask::quests)
@@ -24,6 +30,10 @@ public record QuestsTask(List<String> quests) implements TaskDef {
         return quests.size();
     }
 
+    /**
+     * The entry read as a requirement (quest id, and whether taking it is enough); null if it is malformed or names
+     * one task ({@code #n}, which only {@code requires} knows).
+     */
     public static Requirement entry(String value) {
         try {
             Requirement parsed = Requirement.parse(value);

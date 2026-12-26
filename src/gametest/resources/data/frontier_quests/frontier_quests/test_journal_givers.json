@@ -1,0 +1,29 @@
+{
+  "line": "test_journal_givers",
+  "title": "Test Journal Givers",
+  "giver": "test_notice_board",
+  "choices": [
+    { "id": "test_journal_givers/which_way", "title": "Which Way", "description": "Left or right?",
+      "quests": [ "test_journal_givers/left", "test_journal_givers/right" ] }
+  ],
+  "quests": [
+    { "id": "test_journal_givers/open", "title": "Open", "giver": null,
+      "start": [ { "type": "trigger", "id": "test_journal_givers:open" } ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_journal_givers/bread", "title": "Bread", "requires": [ "test_journal_givers/open" ],
+      "tasks": [ { "type": "deliver", "item": "minecraft:bread", "count": 3 } ],
+      "rewards": [ { "type": "item", "item": "minecraft:emerald" } ] },
+    { "id": "test_journal_givers/behind", "title": "Behind", "requires": [ "test_journal_givers/open" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_journal_givers/hidden_behind_bread", "title": "Later",
+      "requires": [ "test_journal_givers/bread" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_journal_givers/plain", "title": "Plain", "requires": [ "test_journal_givers/open" ], "giver": "journal", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_journal_givers/of_npc", "title": "Of an NPC", "requires": [ "test_journal_givers/open" ], "giver": "test_npc_with_window",
+      "tasks": [ { "type": "deliver", "item": "minecraft:apple" } ] },
+    { "id": "test_journal_givers/part_for_board", "title": "Part for the Board", "requires": [ "test_journal_givers/open" ], "giver": "test_npc_with_window_2",
+      "tasks": [ { "type": "deliver", "item": "minecraft:carrot", "giver": "journal" },
+                 { "type": "deliver", "item": "minecraft:potato" } ] },
+    { "id": "test_journal_givers/left", "title": "Left", "requires": [ "test_journal_givers/open" ], "giver": "test_choice_board", "choice_label": "Go left",
+      "excludes": [ "test_journal_givers/right" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_journal_givers/right", "title": "Right", "requires": [ "test_journal_givers/open" ], "giver": "test_choice_board", "choice_label": "Go right",
+      "excludes": [ "test_journal_givers/left" ], "tasks": [ { "type": "checkmark" } ] }
+  ]
+}

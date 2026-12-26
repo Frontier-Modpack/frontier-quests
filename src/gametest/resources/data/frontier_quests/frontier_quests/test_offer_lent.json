@@ -1,0 +1,13 @@
+{
+  "line": "test_offer_lent",
+  "title": "Test Offer Lent",
+  "giver": "test_offer_lender_npc",
+  "quests": [
+    { "id": "test_offer_lent/lender_1", "title": "Lender 1", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_offer_lent/lender_2", "title": "Lender 2", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_offer_lent/lender_3", "title": "Lender 3", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_offer_lent/lent_side", "title": "Lent Side", "giver": "test_offer_npc", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_offer_lent/lent_fresh", "title": "Lent Fresh", "giver": "test_offer_npc", "requires": [ "test_offer_limit/side_1" ],
+      "tasks": [ { "type": "checkmark" } ] }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "line": "test_story_gate",
+  "title": "Test Story Gate",
+  "giver": "test_gate_npc",
+  "quests": [
+    { "id": "test_gate/start", "title": "Start", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_gate/extra", "title": "Extra", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_gate/second", "title": "Second", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_gate/left", "title": "Left", "excludes": [ "test_gate/right" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_gate/right", "title": "Right", "excludes": [ "test_gate/left" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_gate/either", "title": "Either", "requires_any": [ "test_gate/branch_far", "test_gate/branch_other" ],
+      "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_gate/branch_far", "title": "Branch Far", "giver": "test_gate_far_npc", "requires": [ "test_gate/far_root" ],
+      "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_gate/branch_other", "title": "Branch Other", "giver": "test_gate_far_npc", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_gate/far_root", "title": "Far Root", "giver": "test_gate_far_npc", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_gate/far_side", "title": "Far Side", "giver": "test_gate_far_npc", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_gate/chapter_side", "title": "Chapter Side", "chapter": "gate_fork", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_gate/late_side", "title": "Late Side", "giver": "test_gate_late_npc", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_gate_town/first", "title": "Town First", "giver": "test_gate_town_npc", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_gate_town/together", "title": "Town Together", "giver": "test_gate_town_npc", "together": true,
+      "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_gate_town/turn", "title": "Town Turn", "giver": "test_gate_town_npc", "one_at_a_time": true,
+      "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_gate_grow/one", "title": "Grow One", "giver": "test_gate_grow_npc", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_gate_grow/two", "title": "Grow Two", "giver": "test_gate_grow_npc", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_gate_grow/three", "title": "Grow Three", "giver": "test_gate_grow_npc", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_gate_grow/four", "title": "Grow Four", "giver": "test_gate_grow_npc", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_gate_grow/five", "title": "Grow Five", "giver": "test_gate_grow_npc", "tasks": [ { "type": "checkmark" } ] }
+  ]
+}

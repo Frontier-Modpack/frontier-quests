@@ -22,6 +22,22 @@ import java.util.function.Function;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
+/**
+ * What each chapter of the {@link Story} holds, worked out once from a {@link QuestBook}:
+ * <ol>
+ * <li>every quest a mission names ({@code goals}, {@code includes}) belongs to that mission;</li>
+ * <li>then, chapter after chapter and mission after mission, what those quests need first: their {@code requires}
+ * (unless {@code requires_mode} is {@code any}) and the quest that earns each {@code requires_change}, followed down;
+ * a quest already in a chapter is not taken again (the first mission that reaches it keeps it), nor a side job whose
+ * {@code chapter} field has already let it out by then, its giver open: it stays a side job and the mission waits for it;</li>
+ * <li>the branches of a {@code requires_any} or of {@code requires_mode: any} are not followed: they stay side quests
+ * of their giver.</li>
+ * </ol>
+ * Side quests with a {@code chapter} field are listed by the chapter that lets them out. The mistakes met on the way
+ * (a quest that does not exist, named twice, or that needs a quest of a later
+ * chapter; a {@code chapter} field that names no chapter, sits on a quest of a mission or comes before a quest it
+ * requires) are kept in {@link #issues()} for the validator.
+ */
 public final class StoryIndex {
     public static final StoryIndex EMPTY = new StoryIndex(Story.EMPTY);
 
@@ -41,6 +57,7 @@ public final class StoryIndex {
         this.story = story;
     }
 
+    /** The chapters of {@code story} over {@code book}, with the quests that earn the town changes from {@link TownChangeState}. */
     public static StoryIndex build(Story story, QuestBook book) {
         return build(story, book, TownChangeState::earnedBy);
     }
@@ -89,6 +106,7 @@ public final class StoryIndex {
             }
             goals.add(List.copyOf(chapterGoals));
         }
+        // the built-in journal is nobody who arrives: open from the start, unless a chapter opens it later
         String journal = JournalGiver.DEFAULT.id();
         if (book.givers().contains(journal) && Givers.inJournal(journal))
             opensAt.putIfAbsent(journal, 0);
@@ -106,6 +124,10 @@ public final class StoryIndex {
         sideChapters(book, earnedBy);
     }
 
+    /**
+     * The {@code chapter} field of the quests outside the missions: the chapter from which each is offered, checked
+     * (an id no chapter has, a quest of a mission, a requirement let out in a later chapter).
+     */
     private void sideChapters(QuestBook book, Function<ResourceLocation, Optional<String>> earnedBy) {
         for (int c = 0; c < story.chapters().size(); c++)
             sideQuests.add(new ArrayList<>());
@@ -135,6 +157,11 @@ public final class StoryIndex {
         sideQuests.replaceAll(List::copyOf);
     }
 
+    /**
+     * A side quest on the way to a quest of chapter {@code chapter}: a branch of its {@code requires_any} (or of
+     * {@code requires_mode: any}), and what that branch needs in turn, hard requirements and branches, down to the
+     * quests that are in a chapter. Chapters are visited in order, so the first chapter that needs a quest is kept.
+     */
     private void need(String id, int chapter, QuestBook book, Function<ResourceLocation, Optional<String>> earnedBy) {
         Quest quest = book.quest(id);
         if (quest == null || chapterOf.containsKey(id) || neededFrom.containsKey(id))
@@ -161,11 +188,12 @@ public final class StoryIndex {
         contents.get(chapter).add(id);
     }
 
+    /** What {@code quest} needs first comes into its chapter and mission, unless a chapter already holds it. */
     private void pull(Quest quest, int chapter, Mission mission, QuestBook book, Function<ResourceLocation, Optional<String>> earnedBy) {
         for (String id : hardRequirements(quest, earnedBy)) {
             Quest needed = book.quest(id);
             if (needed == null)
-                continue;
+                continue;   // the quest validator reports requirements that point nowhere
             Integer at = chapterOf.get(id);
             if (at != null) {
                 if (at > chapter)
@@ -174,12 +202,19 @@ public final class StoryIndex {
                 continue;
             }
             if (releasedBy(needed, chapter))
-                continue;
+                continue;   // a side job already let out by then stays one: the chapter needs it, it does not hold it back
             put(id, chapter, mission);
             pull(needed, chapter, mission, book, earnedBy);
         }
     }
 
+    /**
+     * Whether a side job is already let out when chapter {@code chapter} comes: its {@code chapter} field names
+     * that chapter or one
+     * before, and its giver, if any, is opened by then. Such a quest is not pulled into the chapter that needs it, so
+     * the story never closes what was already on offer: it stays a side job, and the missions offer it as a step (it is
+     * among what the goals still need, {@code StoryProgress#missing}).
+     */
     private boolean releasedBy(Quest quest, int chapter) {
         Integer from = quest.chapter().isEmpty() ? null : chapterIndex.get(quest.chapter());
         if (from == null || from > chapter)
@@ -191,6 +226,10 @@ public final class StoryIndex {
         return opens != null && opens <= chapter;
     }
 
+    /**
+     * The quests that must all be done before this one: its {@code requires} (unless their mode is {@code any}) and the
+     * quests that earn its {@code requires_change}. The branches of {@code requires_any} are not among them.
+     */
     public static List<String> hardRequirements(Quest quest, Function<ResourceLocation, Optional<String>> earnedBy) {
         List<String> out = new ArrayList<>();
         if (quest.requiresMode() != Quest.RequiresMode.ANY)
@@ -201,6 +240,7 @@ public final class StoryIndex {
         return out;
     }
 
+    /** The groups of quests of which one is enough: {@code requires} in mode {@code any}, and {@code requires_any}. */
     public static List<List<String>> branches(Quest quest) {
         List<List<String>> out = new ArrayList<>(2);
         if (quest.requiresMode() == Quest.RequiresMode.ANY && !quest.requires().isEmpty())
@@ -214,7 +254,7 @@ public final class StoryIndex {
         try {
             return Optional.of(Requirement.parse(requirement).questId());
         } catch (IllegalArgumentException e) {
-            return Optional.empty();
+            return Optional.empty();   // reported by the quest validator
         }
     }
 
@@ -230,23 +270,28 @@ public final class StoryIndex {
         return story.chapters().size();
     }
 
+    /** The chapter that holds this quest, or {@link Story#NO_CHAPTER} (a side quest, or a story without it). */
     public int chapterOf(String questId) {
         return chapterOf.getOrDefault(questId, Story.NO_CHAPTER);
     }
 
+    /** The mission that holds this quest, or null. */
     @Nullable
     public Mission missionOf(String questId) {
         return missionOf.get(questId);
     }
 
+    /** The goals of every mission of a chapter, in order; empty beyond the last chapter. */
     public List<String> goalsOf(int chapter) {
         return chapter >= 0 && chapter < goals.size() ? goals.get(chapter) : List.of();
     }
 
+    /** The quests a chapter holds: those its missions name, then what they need, in the order found. */
     public List<String> questsOf(int chapter) {
         return chapter >= 0 && chapter < contents.size() ? contents.get(chapter) : List.of();
     }
 
+    /** The quests of one mission, in the order found. */
     public List<String> questsOf(Mission mission) {
         int chapter = -1;
         for (int c = 0; c < story.chapters().size() && chapter < 0; c++)
@@ -255,30 +300,45 @@ public final class StoryIndex {
         return questsOf(chapter).stream().filter(id -> missionOf.get(id) == mission).toList();
     }
 
+    /** The chapter that opens the side quests of this giver, or {@link Story#NO_CHAPTER}. */
     public int opensAt(String giver) {
         return opensAt.getOrDefault(giver, Story.NO_CHAPTER);
     }
 
+    /** The place of the chapter with this id in the story, or {@link Story#NO_CHAPTER} if no chapter has it. */
     public int indexOf(String chapterId) {
         return chapterIndex.getOrDefault(chapterId, Story.NO_CHAPTER);
     }
 
+    /**
+     * The first chapter one of whose quests needs this side quest on its way: a branch of a {@code requires_any} (or of
+     * {@code requires_mode: any}) of a quest in a chapter, or what such a branch needs; {@link Story#NO_CHAPTER} for
+     * a quest in a chapter or one no chapter needs. The chapter gate keeps it open from that chapter on, whoever its
+     * giver is, so a goal never waits for a branch nobody offers.
+     */
     public int neededFrom(String questId) {
         return neededFrom.getOrDefault(questId, Story.NO_CHAPTER);
     }
 
+    /**
+     * The chapter from which a quest outside the missions is offered ({@code chapter} in its JSON), or
+     * {@link Story#NO_CHAPTER} when it has none (or names no chapter: reported, and then not gated by it).
+     */
     public int sideChapterOf(String questId) {
         return sideChapter.getOrDefault(questId, Story.NO_CHAPTER);
     }
 
+    /** The quests outside the missions that a chapter lets out ({@code chapter} field), in book order. */
     public List<String> sideQuestsOf(int chapter) {
         return chapter >= 0 && chapter < sideQuests.size() ? sideQuests.get(chapter) : List.of();
     }
 
+    /** The givers some chapter opens, and the built-in journal if the book uses it. */
     public Set<String> openedGivers() {
         return Collections.unmodifiableSet(opensAt.keySet());
     }
 
+    /** The mistakes found while working out the chapters. */
     public List<ValidationIssue> issues() {
         return Collections.unmodifiableList(issues);
     }

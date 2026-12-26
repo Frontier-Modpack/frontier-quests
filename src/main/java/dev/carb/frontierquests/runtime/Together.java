@@ -19,18 +19,27 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import dev.carb.frontierquests.api.quest.ColonyMember;
 
+/**
+ * A shared quest ({@code together}) goes ahead only with everybody on board: as long as an
+ * active member of the {@link Colony} (online, or seen recently) has not taken it (ACTIVE or COMPLETED), nobody
+ * completes it. If a mod changes the world for such a quest (the last blow of a restoration, a mine puzzle), its code asks
+ * {@link #missing(MinecraftServer, ResourceLocation)} first. Members offline hold everybody back until they are inactive
+ * for long enough or removed. Reads only; the trigger index belongs to the quest book and is rebuilt when it changes.
+ */
 public final class Together {
     private static QuestBook indexed;
     private static Map<ResourceLocation, List<Quest>> byTrigger = Map.of();
 
     private Together() {}
 
+    /** The active members who have not taken this quest yet; empty for a quest that is not {@code together}. */
     public static List<ColonyMember> missing(MinecraftServer server, Quest quest) {
         if (!quest.together())
             return List.of();
         return Colony.activeMembers(server).stream().filter(m -> !aboard(server, m.id(), quest)).toList();
     }
 
+    /** The active members who have not taken some {@code together} quest that waits for this trigger. */
     public static List<ColonyMember> missing(MinecraftServer server, ResourceLocation trigger) {
         List<Quest> quests = index().getOrDefault(trigger, List.of());
         if (quests.isEmpty())
@@ -41,6 +50,11 @@ public final class Together {
         return List.copyOf(out);
     }
 
+    /**
+     * Whether this player has taken (ACTIVE or COMPLETED) every {@code together} quest that waits for this trigger;
+     * true when none waits. What the player can do about a world change held back: nothing if true (the others are
+     * missing), take the quest if false.
+     */
     public static boolean aboard(MinecraftServer server, UUID player, ResourceLocation trigger) {
         for (Quest quest : index().getOrDefault(trigger, List.of()))
             if (!aboard(server, player, quest))
@@ -53,6 +67,7 @@ public final class Together {
         return status == QuestStatus.ACTIVE || status == QuestStatus.COMPLETED;
     }
 
+    /** The {@code together} quests of the book by the triggers their tasks wait for. */
     private static Map<ResourceLocation, List<Quest>> index() {
         QuestBook book = Quests.book();
         if (book != indexed) {

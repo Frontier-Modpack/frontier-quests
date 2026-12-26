@@ -9,6 +9,7 @@ import dev.carb.frontierquests.api.reward.TriggerReward;
 import dev.carb.frontierquests.api.reward.UnlockReward;
 import dev.carb.frontierquests.api.reward.XpReward;
 
+/** The reward types of Frontier Quests. */
 public final class BuiltinRewards {
     private BuiltinRewards() {}
 

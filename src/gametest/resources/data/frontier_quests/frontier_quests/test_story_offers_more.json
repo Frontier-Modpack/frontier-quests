@@ -1,0 +1,8 @@
+{
+  "line": "test_story_offers_more",
+  "title": "Test Story Offers, Another Line",
+  "giver": "test_so_f",
+  "quests": [
+    { "id": "test_so/f1", "title": "F1", "tasks": [ { "type": "checkmark" } ] }
+  ]
+}

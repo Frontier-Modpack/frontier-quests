@@ -1,0 +1,103 @@
+{
+  "line": "collections",
+  "title": "Album tests",
+  "giver": "test_album_npc",
+  "quests": [
+    {
+      "id": "collections/test_album_box",
+      "title": "Album box",
+      "start": [
+        { "type": "item", "item": "minecraft:emerald" },
+        { "type": "item", "item": "minecraft:diamond" }
+      ],
+      "tasks": [
+        {
+          "type": "quests",
+          "quests": ["collections/test_album_found", "collections/test_album_other", "collections/test_album_quiet"]
+        }
+      ],
+      "rewards": [{ "type": "item", "item": "minecraft:stick", "count": 3 }]
+    },
+    {
+      "id": "collections/test_album_found",
+      "title": "Found piece",
+      "subtitle": "By the old well",
+      "requires": ["collections/test_album_box@active"],
+      "start": [{ "type": "item", "item": "minecraft:emerald" }],
+      "tasks": [{ "type": "deliver", "item": "minecraft:emerald" }]
+    },
+    {
+      "id": "collections/test_album_other",
+      "title": "Other piece",
+      "subtitle": "Up the hill",
+      "requires": ["collections/test_album_box@active"],
+      "start": [{ "type": "item", "item": "minecraft:diamond" }],
+      "tasks": [{ "type": "deliver", "item": "minecraft:diamond" }]
+    },
+    {
+      "id": "collections/test_album_quiet",
+      "title": "Quiet piece",
+      "subtitle": "Across the river",
+      "requires": ["collections/test_album_box@active"],
+      "start": [{ "type": "requirements" }],
+      "tasks": [{ "type": "checkmark" }]
+    },
+    {
+      "id": "collections/test_album_ribbons",
+      "title": "Ribbons",
+      "giver": "test_album_keeper",
+      "start": [{ "type": "item", "item": "minecraft:gold_nugget" }],
+      "tasks": [{ "type": "quests", "quests": ["collections/test_album_prize"] }],
+      "rewards": [{ "type": "item", "item": "minecraft:stick", "count": 1 }]
+    },
+    {
+      "id": "collections/test_album_prize",
+      "title": "Prize",
+      "subtitle": "In a watered field",
+      "giver": "test_album_keeper",
+      "start": [{ "type": "item", "item": "minecraft:gold_nugget" }],
+      "tasks": [{ "type": "item", "item": "minecraft:gold_nugget", "consume": false }]
+    },
+    {
+      "id": "collections/test_drawer",
+      "title": "Drawer",
+      "giver": "test_drawer_npc",
+      "tasks": [
+        {
+          "type": "quests",
+          "quests": ["collections/test_drawer_plain", "collections/test_drawer_extra"]
+        }
+      ]
+    },
+    {
+      "id": "collections/test_drawer_plain",
+      "title": "Plain piece",
+      "subtitle": "Down the creek",
+      "giver": "test_drawer_npc",
+      "requires": ["collections/test_drawer@active"],
+      "start": [{ "type": "requirements" }],
+      "tasks": [{ "type": "checkmark" }]
+    },
+    {
+      "id": "collections/test_drawer_extra",
+      "title": "Piece with one more requirement",
+      "subtitle": "Past the old mine",
+      "giver": "test_drawer_npc",
+      "requires": ["collections/test_drawer@active", "collections/test_drawer_key"],
+      "start": [{ "type": "requirements" }],
+      "tasks": [{ "type": "checkmark" }]
+    },
+    {
+      "id": "collections/test_drawer_key",
+      "title": "The lesson the extra piece waits for",
+      "giver": "test_drawer_key_npc",
+      "tasks": [{ "type": "checkmark" }]
+    },
+    {
+      "id": "collections/test_offer_opening",
+      "title": "Opening of an album",
+      "giver": "test_offer_choice_npc",
+      "tasks": [{ "type": "checkmark" }]
+    }
+  ]
+}

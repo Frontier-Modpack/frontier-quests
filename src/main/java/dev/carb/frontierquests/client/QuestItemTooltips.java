@@ -17,15 +17,24 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
+/**
+ * The "Quest item" lines of the tooltips: an item the player must still bring for an ACTIVE quest (an item or
+ * deliver task that is not done) is marked with the quest's title and the progress. {@link #rebuild} runs when
+ * the journal changes and maps each item to the tasks that may want it (tags are expanded there), so a tooltip
+ * is one lookup and the component check of {@link ItemMatcher#matches}. Client thread only.
+ */
 public final class QuestItemTooltips {
+    /** How many quests a tooltip names before it says "+N more". */
     static final int MAX_LINES = 3;
 
+    /** One unfinished task of an active quest: its quest, the title as the journal shows it, the matcher and the progress. */
     record Entry(String quest, String title, ItemMatcher matcher, TaskInfo task, long progress, long target) {}
 
     private static Map<Item, List<Entry>> lookup = Map.of();
 
     private QuestItemTooltips() {}
 
+    /** Rebuilds the lookup from the journal's pages (titles translated with {@code ctx}, markup stripped). */
     static void rebuild(List<QuestView> quests, Markup.Context ctx) {
         Map<Item, List<Entry>> map = new HashMap<>();
         for (QuestView view : quests) {
@@ -33,7 +42,7 @@ public final class QuestItemTooltips {
                 continue;
             List<TaskInfo> tasks = view.info().tasks();
             String title = null;
-            for (int i = 0, shown = view.info().shownTasks(view.dyn()); i < shown; i++) {
+            for (int i = 0, shown = view.info().shownTasks(view.dyn()); i < shown; i++) {   // not the tasks kept for their turn
                 TaskInfo task = tasks.get(i);
                 if (task.match().isEmpty())
                     continue;
@@ -50,6 +59,7 @@ public final class QuestItemTooltips {
         lookup = map;
     }
 
+    /** The items a matcher can name: the one item, or every item of its tag. */
     private static List<Item> itemsOf(ItemMatcher matcher) {
         if (matcher.item().isTag())
             return BuiltInRegistries.ITEM.getTag(matcher.item().tag())
@@ -58,6 +68,7 @@ public final class QuestItemTooltips {
         return BuiltInRegistries.ITEM.getOptional(matcher.item().id()).map(List::of).orElse(List.of());
     }
 
+    /** Adds the quest lines for {@code stack} to the end of a tooltip: one per quest, at most {@link #MAX_LINES}, then "+N more". */
     public static void addLines(ItemStack stack, List<Component> tooltip) {
         if (stack.isEmpty())
             return;

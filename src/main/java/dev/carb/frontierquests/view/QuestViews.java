@@ -77,11 +77,23 @@ import dev.carb.frontierquests.api.view.QuestView;
 import dev.carb.frontierquests.api.view.RewardInfo;
 import dev.carb.frontierquests.api.view.TaskInfo;
 
+/**
+ * Builds the pages of quests for a player, for the journal ({@link JournalView}) and for another mod's NPC
+ * window. Public building blocks:
+ * <ul>
+ *   <li>{@link #page}: one quest as the player sees it now (OFFERED, ACTIVE, COMPLETED or LOCKED), full text;</li>
+ *   <li>{@link #forGiver}: the quests of a giver the player can accept or has active, as pages;</li>
+ *   <li>{@link #markDirty}: tells the journal sync that something the player sees may have changed.</li>
+ * </ul>
+ * The static part of a page ({@link QuestInfo}) is built once per quest and kept until the quest book is
+ * replaced; the player part ({@link QuestDyn}) is read from the state each time. Server thread only.
+ */
 public final class QuestViews {
     private static final class Cache {
         final QuestBook book;
         final ConcurrentHashMap<String, QuestInfo> full = new ConcurrentHashMap<>();
         final ConcurrentHashMap<String, QuestInfo> teasers = new ConcurrentHashMap<>();
+        /** Pages with a description variant, by {@code <quest id>#<variant id>}. */
         final ConcurrentHashMap<String, QuestInfo> variants = new ConcurrentHashMap<>();
 
         Cache(QuestBook book) {
@@ -92,10 +104,12 @@ public final class QuestViews {
     private static volatile Cache cache = new Cache(Quests.book());
     private static final java.util.Map<String, java.util.function.BiFunction<ServerPlayer, QuestInfo, QuestInfo>> NOTES = new java.util.HashMap<>();
 
+    /** Adds live diary notes to a page. The provider must reuse its result until its data or base page changes. */
     public static void registerNotes(String quest, java.util.function.BiFunction<ServerPlayer, QuestInfo, QuestInfo> provider) {
         NOTES.put(quest, provider);
     }
 
+    /** The page of a quest for this player: the cached one, its description variant if one applies, then live notes. */
     static QuestInfo info(ServerPlayer player, Quest quest, boolean teaser) {
         if (teaser)
             return info(quest, true);
@@ -116,6 +130,11 @@ public final class QuestViews {
         return notes == null ? base : notes.apply(player, base);
     }
 
+    /**
+     * The full page with the first description variant whose condition holds for the player, or the base page. Each
+     * variant's page is built once and cached like the base one, so the journal sync (which compares pages by
+     * identity) sends a page again only when the variant changes.
+     */
     private static QuestInfo variant(ServerPlayer player, Quest quest) {
         for (QuestVariant variant : quest.variants())
             if (variant.when().test(player))
@@ -128,6 +147,7 @@ public final class QuestViews {
 
     private QuestViews() {}
 
+    /** The pages are built again: a number they hold (the pieces of a restoration) changed. */
     public static void invalidate() {
         POOLED_PAGES.clear();
         cache = new Cache(Quests.book());
@@ -144,10 +164,25 @@ public final class QuestViews {
         return current;
     }
 
+    // --- the API for other mods ---
+
+    /**
+     * The page of a quest as this player sees it now: status from the quest state (a repeatable that can be done
+     * again is OFFERED), the progress, the pin. Full text and tasks whatever the status, so the NPC window can
+     * show an OFFERED quest with its Accept button.
+     */
     public static QuestView page(ServerPlayer player, Quest quest) {
         return new QuestView(info(player, quest, false), dyn(player, quest, QuestStates.status(player, quest), QuestProgress.get(player.server).pins(player.getUUID())));
     }
 
+    /**
+     * The quests of this giver the player can accept (OFFERED, including repeatables that are ready, but not those
+     * taken at a block: {@code accept_at}; only the offers the giver shows now in front, {@link QuestStates#offered}: of
+     * the new ones one per colour of the mark, none of a line while a quest of that line is under way with the giver,
+     * and with {@link dev.carb.frontierquests.api.OfferLines} on only the first new offer of each line) and
+     * the ones they have active, as pages, in the order of the quest book. The offers waiting behind are
+     * {@link #waitingForGiver}. A page shown by either can always be accepted ({@link QuestStates#reachableNow}).
+     */
     public static List<QuestView> forGiver(ServerPlayer player, String giverId) {
         QuestProgress progress = QuestProgress.get(player.server);
         List<Quest> quests = new ArrayList<>();
@@ -159,6 +194,7 @@ public final class QuestViews {
                 statuses.add(status);
             }
         }
+        // a stand-in shows the quests of an absent giver the player already took, and offers only those handed over to it
         for (String absent : dev.carb.frontierquests.api.Givers.absentFor(giverId))
             for (Quest quest : Quests.book().byGiver(absent)) {
                 QuestStatus status = QuestStates.status(player, progress, quest);
@@ -182,6 +218,10 @@ public final class QuestViews {
         return ordered(out);
     }
 
+    /**
+     * The offers of this giver waiting behind those in front, as pages, the freshest first: the talk
+     * presents them one at a time with «Anything else?».
+     */
     public static List<QuestView> waitingForGiver(ServerPlayer player, String giverId) {
         List<Quest> waiting = QuestStates.waiting(player, giverId);
         if (waiting.isEmpty())
@@ -192,9 +232,15 @@ public final class QuestViews {
         return out;
     }
 
+    /**
+     * The giver's quests in order: the missions of the story always on top, then
+     * the other quests by kind, as in the journal's parts (the lines of work, then the collections, then the repeatable
+     * ones); in each kind each line together, the lines with a quest under way first, and inside a line the ones under
+     * way (the pinned one on top) before the ones to accept, then the order of the quest book. The sort is stable.
+     */
     private static List<QuestView> ordered(List<QuestView> views) {
         java.util.Map<String, Integer> lineOrder = new java.util.HashMap<>();
-        for (QuestView v : views)
+        for (QuestView v : views)   // the lines with something under way first, then the others, each in book order
             if (v.dyn().status() == QuestStatus.ACTIVE)
                 lineOrder.putIfAbsent(line(v), lineOrder.size());
         for (QuestView v : views)
@@ -208,11 +254,15 @@ public final class QuestViews {
         return sorted;
     }
 
+    /**
+     * The kind of a giver's quest, in the order of its window: the story (a mission for this player; the {@code main} field without a story), work, collection, repeatable (daily).
+     */
     private static int kind(QuestView v) {
         QuestInfo info = v.info();
         return v.dyn().mission() ? 0 : info.collection() ? 2 : info.repeatable() ? 3 : 1;
     }
 
+    /** The quest's line (the book's; the id's first part if the book has lost it). */
     private static String line(QuestView v) {
         Quest quest = Quests.book().quest(v.info().id());
         if (quest != null)
@@ -222,10 +272,14 @@ public final class QuestViews {
         return slash < 0 ? id : id.substring(0, slash);
     }
 
+    /** The journal is re-sent to the player (at most once per tick) if anything they see differs from what they have. */
     public static void markDirty(ServerPlayer player) {
         JournalSync.markDirty(player);
     }
 
+    // --- building blocks shared with the journal ---
+
+    /** The player-independent part of a quest's page (cached); a teaser has the title only (a collection piece also its subtitle). */
     static QuestInfo info(Quest quest, boolean teaser) {
         Cache c = cache();
         return (teaser ? c.teasers : c.full).computeIfAbsent(quest.id(), id -> build(quest, teaser));
@@ -249,6 +303,7 @@ public final class QuestViews {
                 QuestStates.isMission(player, quest), answers(state, active), needs(player, quest, active));
     }
 
+    /** What the open site tasks still wait to be brought, the same for everybody on the site. */
     private static List<dev.carb.frontierquests.api.view.QuestNeed> needs(ServerPlayer player, Quest quest, boolean active) {
         if (!active || !dev.carb.frontierquests.runtime.SiteNeeds.any())
             return List.of();
@@ -264,6 +319,7 @@ public final class QuestViews {
         return out == null || out.isEmpty() ? List.of() : List.copyOf(out);
     }
 
+    /** What townsfolk answered about the quest, while it is under way (gone once it is completed). */
     private static List<dev.carb.frontierquests.api.view.QuestAnswer> answers(QuestState state, boolean active) {
         if (state == null || !active || state.answers().isEmpty())
             return List.of();
@@ -272,6 +328,7 @@ public final class QuestViews {
         return List.copyOf(out);
     }
 
+    /** The quest's place in the guide line, or -1 when it is not a guide quest. */
     private static int guidePlace(Quest quest) {
         if (!quest.guide())
             return -1;
@@ -282,7 +339,7 @@ public final class QuestViews {
     private static QuestInfo build(Quest quest, boolean teaser) {
         String keyBase = QuestText.base(quest.line(), quest.id());
         ItemStack icon = quest.icon().map(spec -> spec.toStack(1)).orElse(ItemStack.EMPTY);
-        if (teaser)
+        if (teaser)   // a piece of a collection keeps its subtitle (where to look comes with the album's hints)
             return new QuestInfo(quest.id(), keyBase, quest.giver(), quest.main(), quest.hasStart(), quest.isRepeatable(), true,
                     quest.title(), quest.collection() ? quest.subtitle() : "", "", icon, List.of(), List.of(), quest.taskMode() == Quest.TaskMode.SEQUENCE, "", quest.together())
                     .withCollection(quest.collection()).withGuide(guidePlace(quest));
@@ -299,6 +356,7 @@ public final class QuestViews {
                 .withChoice(choice(quest, keyBase));
     }
 
+    /** The choice the quest is one answer of, with its answer ({@code choice_label}); empty for most quests. */
     private static Optional<dev.carb.frontierquests.api.view.ChoiceInfo> choice(Quest quest, String keyBase) {
         dev.carb.frontierquests.api.quest.QuestChoice choice = cache().book.choiceOf(quest.id());
         if (choice == null)
@@ -309,10 +367,12 @@ public final class QuestViews {
                 QuestText.field(keyBase, QuestText.FIELD_CHOICE_LABEL), quest.choiceLabel()));
     }
 
+    // --- tasks ---
+
     private static TaskInfo task(Quest quest, int index) {
         Task task = quest.tasks().get(index);
         TaskInfo info = baseTask(quest, index).withHud(task.hud());
-        if (task.icon().isPresent() && info.icon().isEmpty())
+        if (task.icon().isPresent() && info.icon().isEmpty())   // the quest's own choice of icon for a task with none
             info = info.withIcon(task.icon().get().toStack(1));
         return task.secret() ? info.hidingItem() : info;
     }
@@ -328,7 +388,7 @@ public final class QuestViews {
         Optional<BlockPos> none = Optional.empty();
         if (def instanceof ItemTask t)
             return itemTask(deliverable ? TaskInfo.Kind.DELIVER : TaskInfo.Kind.ITEM, t.item(), target, title, deliverable ? giver : "", mode);
-        if (def instanceof DeliverTask t)
+        if (def instanceof DeliverTask t)   // to its own giver if it names one
             return itemTask(TaskInfo.Kind.DELIVER, t.matchingItems(), target, title, Delivery.recipient(quest, index).orElse(""), mode)
                     .withOrNpc(t.orGiver());
         if (def instanceof DeliveryTask t)
@@ -392,6 +452,7 @@ public final class QuestViews {
             return advancementTask(quest, index, t);
         if (def instanceof StatTask t)
             return statTask(quest, index, t);
+        // a task type of another mod: the quest should give it a title; until then its type's name
         return plain(TaskInfo.Kind.OTHER, target, title, Component.literal(Texts.prettify(def.type().id().getPath())), "", none);
     }
 
@@ -400,6 +461,10 @@ public final class QuestViews {
         return new TaskInfo(kind, target, title, ItemStack.EMPTY, subject, npc, pos, TaskInfo.DeliverMode.NONE);
     }
 
+    /**
+     * A task about no item, with one drawn beside it all the same: the quest's own {@code icon}, else {@code usual}. The
+     * hover of the icon says the name of the thing, not of the item.
+     */
     private static TaskInfo sign(Quest quest, int index, TaskInfo.Kind kind, Component name, ItemStack usual) {
         Task task = quest.tasks().get(index);
         ItemStack icon = task.icon().map(spec -> spec.toStack(1)).filter(stack -> !stack.isEmpty()).orElse(usual);
@@ -407,6 +472,7 @@ public final class QuestViews {
         return icon.isEmpty() ? info : info.withIcon(icon).withIconName(name);
     }
 
+    /** A biome by its vanilla translation; a tag like {@code is_forest} by its name without the "is". */
     private static Component biomeName(RegistryMatcher<Biome> matcher) {
         if (!matcher.isTag())
             return placeName("biome", matcher.id());
@@ -416,6 +482,7 @@ public final class QuestViews {
                 Texts.prettify(last.startsWith("is_") ? last.substring(3) : last));
     }
 
+    /** {@code <kind>.<ns>.<path>} if a language has it, as for the vanilla biomes; else the id made readable. */
     private static Component placeName(String kind, ResourceLocation id) {
         return Component.translatableWithFallback(kind + "." + id.getNamespace() + "." + id.getPath().replace('/', '.'),
                 Texts.prettify(id.getPath().substring(id.getPath().lastIndexOf('/') + 1)));
@@ -426,6 +493,7 @@ public final class QuestViews {
                 : dimension.equals(Level.END) ? Items.END_STONE : Items.ENDER_PEARL);
     }
 
+    /** An advancement by its own title and icon; one without them (or unknown) by its id. */
     private static TaskInfo advancementTask(Quest quest, int index, AdvancementTask task) {
         var server = ServerLifecycleHooks.getCurrentServer();
         var holder = server == null ? null : server.getAdvancements().get(task.advancement());
@@ -435,6 +503,7 @@ public final class QuestViews {
                 : sign(quest, index, TaskInfo.Kind.ADVANCEMENT, display.getTitle(), display.getIcon().copy());
     }
 
+    /** A statistic as the Statistics screen names it: "Jumps", or "Times Mined: Stone" with the block's icon. */
     private static TaskInfo statTask(Quest quest, int index, StatTask task) {
         var stat = task.stat().resolve().orElse(null);
         Object value = stat == null ? null : stat.getValue();
@@ -460,11 +529,14 @@ public final class QuestViews {
                     .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_ITEM, new HoverEvent.ItemStackInfo(stack))));
         else
             subject = Markup.itemName(stack, 1);
+        // only the item and deliver tasks say which stacks count: the client marks them in tooltips
         Optional<ItemMatcher> match = kind == TaskInfo.Kind.ITEM || kind == TaskInfo.Kind.DELIVER ? Optional.of(matcher) : Optional.empty();
         TaskInfo info = new TaskInfo(kind, target, title, stack, subject, npc, Optional.empty(), mode, match);
+        // a tag's icon is its first item: the hover says the tag's name instead
         return !stack.isEmpty() && matcher.item().isTag() ? info.withIconName(tagName("item", matcher.item().tag().location())) : info;
     }
 
+    /** The item (or the first of the tag) with its required components; empty if it does not exist. */
     private static ItemStack stackOf(ItemMatcher matcher) {
         RegistryMatcher<Item> item = matcher.item();
         Optional<Holder<Item>> holder;
@@ -477,6 +549,7 @@ public final class QuestViews {
         return item.isTag() ? new ItemStack(holder.get()) : new ItemStack(holder.get(), 1, matcher.components());
     }
 
+    /** @param iconName the hover of the icon when it is not the item's tooltip (a tag, a creature); null otherwise */
     private record Named(Component name, ItemStack icon, @org.jetbrains.annotations.Nullable Component iconName) {
         Named(Component name, ItemStack icon) {
             this(name, icon, null);
@@ -516,11 +589,14 @@ public final class QuestViews {
         return name.copy().withStyle(Style.EMPTY.withColor(Markup.ITEM_COLOR));
     }
 
+    /** A tag's name: its translation if the lang has one ({@code tag.item.minecraft.planks}), else its path made readable. */
     private static net.minecraft.network.chat.MutableComponent tagName(String registry, ResourceLocation tag) {
         String last = tag.getPath().substring(tag.getPath().lastIndexOf('/') + 1);
         return Component.translatableWithFallback("tag." + registry + "." + tag.getNamespace() + "." + tag.getPath().replace('/', '.'),
                 Texts.prettify(last));
     }
+
+    // --- rewards ---
 
     private static Optional<RewardInfo> reward(RewardDef def) {
         if (def instanceof ItemReward item) {
@@ -534,6 +610,6 @@ public final class QuestViews {
             return Optional.of(RewardInfo.text(Component.translatable("frontier_quests.reward.loot")));
         if (def instanceof UnlockReward unlock)
             return Optional.of(RewardInfo.text(Component.translatable("frontier_quests.reward.unlock", unlock.itemNames())));
-        return Optional.empty();
+        return Optional.empty(); // commands and triggers are plumbing, not something to show
     }
 }

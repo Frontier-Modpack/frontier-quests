@@ -1,0 +1,15 @@
+{
+  "line": "test_happenings",
+  "title": "Test Happenings",
+  "giver": "test_hp_npc",
+  "quests": [
+    { "id": "test_hp/goal", "title": "HP Goal", "giver": "test_hp_story", "event": true, "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_hp/fair_work", "title": "HP Fair Work", "event": true, "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_hp/token", "title": "HP Token", "giver": null,
+      "start": [ { "type": "item", "item": "minecraft:heart_of_the_sea" } ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_hp/answer", "title": "HP Answer", "find": false,
+      "start": [ { "type": "item", "item": "minecraft:heart_of_the_sea" } ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_hp_trade/lead", "title": "HP Lead", "giver": null,
+      "start": [ { "type": "item", "item": "minecraft:heart_of_the_sea" } ], "tasks": [ { "type": "checkmark" } ] }
+  ]
+}

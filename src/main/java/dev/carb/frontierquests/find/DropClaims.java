@@ -10,6 +10,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 
+/** Reservations survive chunk unloading and server restarts. Time is overworld game time, never wall time. */
 public final class DropClaims extends SavedData {
     public static final int LIFETIME = 6000;
     private record Key(UUID owner, String quest) {}

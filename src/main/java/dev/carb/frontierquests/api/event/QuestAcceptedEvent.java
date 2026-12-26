@@ -5,6 +5,7 @@ import java.util.UUID;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.Event;
 
+/** Posted on {@code NeoForge.EVENT_BUS} when a quest becomes active: accepted from an NPC, or given. */
 public class QuestAcceptedEvent extends Event {
     private final ServerPlayer player;
     private final Quest quest;
@@ -16,6 +17,7 @@ public class QuestAcceptedEvent extends Event {
         this.owner = owner;
     }
 
+    /** The player who accepted it (or received it). */
     public ServerPlayer getPlayer() {
         return player;
     }
@@ -24,6 +26,7 @@ public class QuestAcceptedEvent extends Event {
         return quest;
     }
 
+    /** The id of the player whose quest it is. */
     public UUID getOwner() {
         return owner;
     }

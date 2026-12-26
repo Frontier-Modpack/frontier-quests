@@ -15,6 +15,14 @@ import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.fml.loading.FMLPaths;
 import org.slf4j.Logger;
 
+/**
+ * Where the book screens were left: page, selected entry, scroll. Client only, nothing on the
+ * server. One JSON file in the client config folder, {@code {world: {screen: {...}}}}, where the world is the server
+ * address or, in singleplayer, the save folder. The file is read once, when first needed, and written only when a
+ * screen closes, never per frame. Frontier Core keeps a twin of this class (the core compiles against the Quests
+ * jar, so it cannot share it); both
+ * write the same file and re-read it just before writing, so neither loses what the other saved.
+ */
 @org.jetbrains.annotations.ApiStatus.Internal
 public final class Bookmarks {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -24,6 +32,7 @@ public final class Bookmarks {
 
     private Bookmarks() {}
 
+    /** What the screen saved in this world, or an empty object. */
     public static JsonObject read(String screen) {
         if (root == null)
             root = load();
@@ -33,6 +42,7 @@ public final class Bookmarks {
         return new JsonObject();
     }
 
+    /** Saves the screen's state for this world, keeping what other screens (and the other mod) saved. */
     public static void write(String screen, JsonObject state) {
         root = load();
         String key = worldKey();

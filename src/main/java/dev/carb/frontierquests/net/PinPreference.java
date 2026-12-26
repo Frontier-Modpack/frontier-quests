@@ -6,6 +6,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
+/** Client → server: whether every accepted quest pins itself ({@code pinEveryQuest}) or only the main ones. */
 public record PinPreference(boolean every) implements CustomPacketPayload {
     public static final Type<PinPreference> TYPE = new Type<>(FrontierQuests.id("pin_preference"));
     public static final StreamCodec<ByteBuf, PinPreference> CODEC =

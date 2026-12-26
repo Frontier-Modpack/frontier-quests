@@ -23,10 +23,16 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
+/**
+ * The client's copy of the player's journal, filled by {@link JournalPackets.Sync}: quest pages, their status
+ * and progress, the pins, the giver names. Read by the journal screen and the HUD; {@link #version()} goes up
+ * on every change so they rebuild only then. Client thread only.
+ */
 @org.jetbrains.annotations.ApiStatus.Internal
 public final class ClientJournal {
     private static final Map<String, QuestInfo> INFOS = new LinkedHashMap<>();
     private static final Map<String, QuestDyn> DYNS = new HashMap<>();
+    /** Game time at which a waiting repeatable is offered again, by quest id. */
     private static final Map<String, Long> READY_AT = new HashMap<>();
     private static final Map<String, QuestRef> REFS = new HashMap<>();
     private static List<String> pins = List.of();
@@ -43,6 +49,7 @@ public final class ClientJournal {
 
     private ClientJournal() {}
 
+    /** The names and titles that {@code <npc>} and {@code <quest>} tags in the texts resolve to. */
     public static final Markup.Context CONTEXT = new Markup.Context() {
         @Override
         public Component itemName(ItemStack stack) {
@@ -75,6 +82,7 @@ public final class ClientJournal {
         }
     };
 
+    /** The context of the quest pages: like {@link #CONTEXT}, and the {@code <item>} tags get a small icon before the name. */
     public static final Markup.Context PAGE_CONTEXT = new Markup.Context() {
         @Override
         public Component itemName(ItemStack stack) {
@@ -148,11 +156,15 @@ public final class ClientJournal {
         changed();
     }
 
+    /** Forgets everything (the player left the world). */
+    /** The quest whose place the player has reached while others are still missing, and who they are. */
     public static void gatherWait(JournalPackets.GatherWait wait) {
         gather = wait;
         changed();
     }
 
+    /** The names this player waits for at the current task of {@code quest}; empty when nobody. */
+    /** The quest of the current wait, or null when nobody is waited for. */
     @Nullable
     public static String gatherQuest() {
         return gather != null && !gather.quest().isEmpty() && !gather.names().isEmpty() ? gather.quest() : null;
@@ -185,15 +197,18 @@ public final class ClientJournal {
         QuestItemTooltips.rebuild(quests(), CONTEXT);
     }
 
+    /** Called after a new client language is installed; progress and the server snapshot are retained. */
     public static void languageChanged() {
         changed();
         QuestHud.invalidate();
     }
 
+    /** Goes up whenever the journal changes. */
     public static int version() {
         return version;
     }
 
+    /** Every quest in the journal (pages with their status), in the order the server sent them. */
     public static List<QuestView> quests() {
         List<QuestView> list = cached;
         if (list == null) {
@@ -215,22 +230,27 @@ public final class ClientJournal {
         return info == null || dyn == null ? null : new QuestView(info, dyn);
     }
 
+    /** The story part of the journal: the chapter reached and its missions; {@code StoryView.NONE} without a story file. */
     public static dev.carb.frontierquests.api.view.StoryView story() {
         return story;
     }
 
+    /** The Album of the journal: the pages opened, with their pieces. */
     public static dev.carb.frontierquests.api.view.AlbumView album() {
         return album;
     }
 
+    /** The trades the player has met, each with his grade and its next step. */
     public static dev.carb.frontierquests.api.view.TradesView trades() {
         return trades;
     }
 
+    /** The events of the town and what the player came upon; {@code HappeningsView.NONE} without a story file. */
     public static dev.carb.frontierquests.api.view.HappeningsView happenings() {
         return happenings;
     }
 
+    /** The pinned quests, in pin order (only those in the journal and active). */
     public static List<String> pins() {
         return pins;
     }
@@ -239,37 +259,45 @@ public final class ClientJournal {
         return pins.contains(id);
     }
 
+    /** The name of a giver; the id if the server did not name it. */
     public static Component giverName(String id) {
         Component name = givers.get(id);
         return name == null ? Component.literal(Texts.prettify(id)) : name;
     }
 
+    /** The skin texture of a giver, or null if the server did not send one. */
     @Nullable
     public static ResourceLocation giverSkin(String id) {
         return skins.get(id);
     }
 
+    /** The givers with no NPC: their quests are taken and handed in on the pages of the journal. */
     public static JournalGivers journalGivers() {
         return journalGivers;
     }
 
+    /** The built-in giver "journal": nobody, so the texts do without its name ("Active", not "Active, from Journal"). */
     public static boolean isNobody(String giver) {
         return giver.isEmpty() || giver.equals(JournalGiver.DEFAULT.id()) && journalGivers.has(giver);
     }
 
+    /** The item drawn for a giver of the journal; empty if it has none, or for an NPC. */
     public static ItemStack giverIcon(String id) {
         return journalGivers.icons().getOrDefault(id, ItemStack.EMPTY);
     }
 
+    /** The name of a giver as the markup shows an {@code <npc>}: coloured. */
     public static Component npc(String id) {
         return giverName(id).copy().withStyle(style -> style.withColor(Markup.NPC_COLOR));
     }
 
+    /** Ticks until a waiting repeatable is offered again; 0 if now or not waiting. */
     public static long waitLeft(String id) {
         Long at = READY_AT.get(id);
         return at == null ? 0 : Math.max(0, at - gameTime());
     }
 
+    /** The quests under way: active ones, not counting the collections. */
     public static int activeCount() {
         int n = 0;
         for (QuestInfo info : INFOS.values()) {
@@ -280,6 +308,7 @@ public final class ClientJournal {
         return n;
     }
 
+    /** The world's day, as the events of the town count it. */
     public static long today() {
         Level level = Minecraft.getInstance().level;
         return level == null ? 0 : Math.floorDiv(level.getDayTime(), 24000L);

@@ -14,15 +14,25 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stat;
 import net.minecraft.stats.StatType;
 
+/**
+ * A statistic of the player (those of the vanilla Statistics screen) goes up by {@code count}: by itself, counted from
+ * when the task can be done, or with {@code "since_start": false} the player's whole total, also what came before.
+ * As a {@code start} trigger it is always the total: nothing is counted for a quest nobody has yet.
+ * <p>JSON fields: "stat" (an id of {@code minecraft:custom}, or {"type", "value"}), "count" (default 1), "since_start"
+ * (default true).
+ */
 public record StatTask(StatId stat, long count, boolean sinceStart) implements TaskDef {
+    /** A statistic by name: its type ({@code minecraft:mined}) and what it counts ({@code minecraft:stone}). */
     public record StatId(ResourceLocation type, ResourceLocation value) {
         private static final ResourceLocation CUSTOM = ResourceLocation.withDefaultNamespace("custom");
         private static final Codec<StatId> FULL = RecordCodecBuilder.create(i -> i.group(
                 ResourceLocation.CODEC.optionalFieldOf("type", CUSTOM).forGetter(StatId::type),
                 ResourceLocation.CODEC.fieldOf("value").forGetter(StatId::value)
         ).apply(i, StatId::new));
+        /** The short form is the id of a custom statistic: {@code "minecraft:jump"}. */
         public static final Codec<StatId> CODEC = Codec.withAlternative(FULL, ResourceLocation.CODEC, id -> new StatId(CUSTOM, id));
 
+        /** The game's statistic, or empty if this version (or the mods installed) has none by this name. */
         public Optional<Stat<?>> resolve() {
             return BuiltInRegistries.STAT_TYPE.getOptional(type).flatMap(t -> resolve(t, value));
         }
@@ -54,10 +64,12 @@ public record StatTask(StatId stat, long count, boolean sinceStart) implements T
         return count;
     }
 
+    /** Whether this is the statistic the task counts. */
     public boolean counts(Stat<?> awarded) {
         return stat.resolve().filter(own -> own == awarded).isPresent();
     }
 
+    /** The player's whole total of it. */
     public long total(ServerPlayer player) {
         return stat.resolve().map(own -> player.getStats().getValue(own)).orElse(0);
     }

@@ -26,6 +26,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import dev.carb.frontierquests.api.quest.AbandonResult;
 
+/** {@code /quests} (everyone): the caller's active quests, {@code abandon <quest>} and {@code share <quest>}. */
 final class MyQuestsCommand {
     private MyQuestsCommand() {}
 

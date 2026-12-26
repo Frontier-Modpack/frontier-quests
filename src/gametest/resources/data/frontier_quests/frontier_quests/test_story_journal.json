@@ -1,0 +1,19 @@
+{
+  "line": "test_story_journal",
+  "title": "Test Story Journal",
+  "giver": "test_sj_npc",
+  "quests": [
+    { "id": "test_sj/m1_a", "title": "SJ M1 A", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_sj/m1_b", "title": "SJ M1 B", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_sj/m1_goal", "title": "SJ M1 Goal", "requires": [ "test_sj/m1_a", "test_sj/m1_b" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_sj/m2_goal", "title": "SJ M2 Goal", "giver": "test_sj_two", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_sj/next_goal", "title": "SJ Next Goal", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_sj/side_main", "title": "SJ Side Main", "giver": "test_sj_side", "main": true, "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_sj/side_plain", "title": "SJ Side Plain", "giver": "test_sj_side2", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_sj_town/path_a", "title": "SJ Town Path A", "giver": "test_sj_town_npc", "one_at_a_time": true,
+      "excludes": [ "test_sj_town/path_b" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_sj_town/path_b", "title": "SJ Town Path B", "giver": "test_sj_town_npc", "one_at_a_time": true,
+      "excludes": [ "test_sj_town/path_a" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_sj_town/after", "title": "SJ Town After", "giver": "test_sj_town_npc", "tasks": [ { "type": "checkmark" } ] }
+  ]
+}

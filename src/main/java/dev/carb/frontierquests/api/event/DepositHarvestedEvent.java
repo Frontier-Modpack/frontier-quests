@@ -7,6 +7,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.Event;
 
+/** Fired by the mod that owns deposits (through the API) after a player successfully harvests one unit from a persistent deposit block. */
 public final class DepositHarvestedEvent extends Event {
     private final ServerPlayer player;
     private final ServerLevel level;

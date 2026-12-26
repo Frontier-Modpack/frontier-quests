@@ -5,6 +5,11 @@ import java.util.UUID;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.Event;
 
+/**
+ * Posted on {@code NeoForge.EVENT_BUS} when an owner completes a quest. {@code completer} is the one player
+ * the rewards go to (the one who did the last task or made the delivery). Merges of old shared progress never post it: the
+ * quests they copy arrive already claimed.
+ */
 public class QuestCompletedEvent extends Event {
     private final ServerPlayer completer;
     private final Quest quest;
@@ -24,6 +29,7 @@ public class QuestCompletedEvent extends Event {
         return quest;
     }
 
+    /** The id of the player the quest was completed for. */
     public UUID getOwner() {
         return owner;
     }

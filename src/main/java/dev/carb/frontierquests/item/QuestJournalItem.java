@@ -11,6 +11,10 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
+/**
+ * The Quest Journal: right click (or the journal key) opens the quest screen. The screen is local to the
+ * client, which already has the journal from the sync; the server is not involved in opening it.
+ */
 public class QuestJournalItem extends Item {
     public QuestJournalItem(Properties properties) {
         super(properties);
@@ -24,6 +28,7 @@ public class QuestJournalItem extends Item {
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
 
+    /** The first-login gift, if the config asks for it: into the inventory, or at the player's feet if it is full. */
     public static void giveFirst(ServerPlayer player) {
         if (!QuestsConfig.giveJournal())
             return;

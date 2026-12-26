@@ -21,6 +21,11 @@ import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
 
+/**
+ * Reads the givers a datapack adds, {@code data/<ns>/frontier_givers/<id>.json}, on every data reload. Registered before
+ * the {@link QuestLoader}, whose validation asks which givers exist. A file never takes the place of a giver a mod
+ * registered ({@link Givers#get} answers with the mod's).
+ */
 public final class GiverLoader extends SimpleJsonResourceReloadListener {
     public static final String DIRECTORY = "frontier_givers";
 
@@ -43,6 +48,7 @@ public final class GiverLoader extends SimpleJsonResourceReloadListener {
             FrontierQuests.LOGGER.warn("Giver problem: {}", issue);
     }
 
+    /** The givers of the files, in the order of their ids; a file that cannot be used is left out and reported. */
     public static List<GiverInfo> read(Map<ResourceLocation, JsonElement> files, DynamicOps<JsonElement> ops,
                                        List<ValidationIssue> issues) {
         Map<String, GiverInfo> givers = new LinkedHashMap<>();

@@ -34,6 +34,10 @@ jobs:
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
       - run: ./gradlew --no-daemon build
+      - name: Game tests
+        run: |
+          ./gradlew --no-daemon runGameTestServer
+          grep -E "All [0-9]+ required tests passed" run/logs/latest.log
       - name: Publish the release
         if: github.ref_type == 'tag'
         env:

@@ -1,0 +1,46 @@
+{
+  "line": "test_actions",
+  "title": "Action tests",
+  "giver": "test_rt_npc",
+  "quests": [
+    {
+      "id": "test_actions/kill",
+      "title": "Kill",
+      "tasks": [
+        {
+          "type": "kill",
+          "entity": "minecraft:zombie",
+          "count": 2,
+          "weapon": "minecraft:iron_sword"
+        }
+      ]
+    },
+    {
+      "id": "test_actions/craft",
+      "title": "Craft",
+      "tasks": [
+        {
+          "type": "craft",
+          "item": "#minecraft:planks",
+          "count": 8
+        }
+      ]
+    },
+    {
+      "id": "test_actions/sequence",
+      "title": "Sequence",
+      "task_mode": "sequence",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_actions:go"
+        },
+        {
+          "type": "craft",
+          "item": "minecraft:stick",
+          "count": 4
+        }
+      ]
+    }
+  ]
+}

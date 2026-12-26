@@ -1,0 +1,11 @@
+{
+  "line": "test_offer_choice",
+  "title": "Test Offer Choice",
+  "giver": "test_offer_choice_npc",
+  "quests": [
+    { "id": "test_offer_choice/plain_1", "title": "Plain 1", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_offer_choice/pick_a", "title": "Pick A", "excludes": [ "test_offer_choice/pick_b" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_offer_choice/plain_2", "title": "Plain 2", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_offer_choice/pick_b", "title": "Pick B", "excludes": [ "test_offer_choice/pick_a" ], "tasks": [ { "type": "checkmark" } ] }
+  ]
+}

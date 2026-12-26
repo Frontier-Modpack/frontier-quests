@@ -5,6 +5,13 @@ import java.util.*;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.*;
 
+/**
+ * World delivery totals, frozen targets and unpaid shares. Missing in old saves means no pools yet.
+ * <p>
+ * A repeatable quest pools each run on its own: the {@code edition} counts the runs, and a player who
+ * takes the quest again after the run of the pool was closed ({@link #distributed}) opens the next one
+ * ({@link #nextEdition}). Each {@link QuestState} remembers the edition it works on.
+ */
 public final class PoolState {
     public final Map<Integer, Long> targets = new TreeMap<>();
     public final Map<Integer, Long> totals = new TreeMap<>();
@@ -13,8 +20,13 @@ public final class PoolState {
     public final Map<UUID, String> names = new HashMap<>();
     public final Map<UUID, List<RewardDef>> pending = new TreeMap<>();
     public boolean distributed;
+    /** Which run of a repeatable quest this pool collects for; 0 for a quest that does not repeat, and in old saves. */
     public int edition;
 
+    /**
+     * Starts the pool of the next run: no targets (each task gets its own again, scaled by the colonists of now), no
+     * totals and no contributors. Unpaid shares of the earlier runs stay until their owners collect them.
+     */
     public void nextEdition() {
         edition++;
         targets.clear();

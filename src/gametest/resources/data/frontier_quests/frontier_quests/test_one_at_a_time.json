@@ -1,0 +1,10 @@
+{
+  "line": "test_one_at_a_time",
+  "title": "Test One At A Time",
+  "giver": "test_one_npc",
+  "quests": [
+    { "id": "test_one_at_a_time/weekly", "title": "Weekly", "one_at_a_time": true, "repeat": { "cooldown": "1h" },
+      "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_one_at_a_time/once", "title": "Once", "one_at_a_time": true, "tasks": [ { "type": "checkmark" } ] }
+  ]
+}

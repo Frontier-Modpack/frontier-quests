@@ -1,0 +1,77 @@
+{
+  "title": "Test World",
+  "quests": [
+    {
+      "id": "test_world/drifters_letter",
+      "title": "The Drifter's Letter",
+      "giver": null,
+
+      "start": [ { "type": "kill", "entity": "minecraft:zombie", "chance": 0.002 } ],
+      "tasks": [ { "type": "location", "pos": [-412, 74, 630], "radius": 3 } ],
+      "rewards": [ { "type": "xp", "amount": 5, "levels": true } ]
+    },
+    {
+      "id": "test_world/far_signal",
+      "title": "Far Signal",
+      "giver": "test_conductor",
+      "tasks": [ { "type": "location", "pos": [10, 64, -20], "dimension": "minecraft:the_nether" } ]
+    },
+    {
+      "id": "test_world/train_arrival",
+      "title": "Arrival",
+      "giver": "test_conductor",
+      "main": true,
+      "tasks": [
+        {
+          "type": "entity_at",
+          "entity": "minecraft:minecart",
+          "from": [63, 75, -22],
+          "to": [18, 69, -30],
+          "conditions": [ { "type": "tag", "tag": "train" }, { "type": "frontier_quests:tag", "tag": "rider" } ]
+        },
+        {
+          "type": "entity_at",
+          "entity": "#minecraft:boats",
+          "pos": [0, 64, 0],
+          "radius": 5,
+          "title": "Moor a boat at the dock"
+        }
+      ]
+    },
+    {
+      "id": "test_world/torn_map",
+      "title": "Torn Map",
+      "giver": "test_conductor",
+      "drops": [
+        { "entity": "#minecraft:skeletons", "item": "minecraft:map", "chance": 0.1 },
+        { "entity": "minecraft:zombie", "item": "minecraft:paper", "chance": 0.25, "count": 2 }
+      ],
+      "tasks": [ { "type": "item", "item": "minecraft:map", "count": 1 } ],
+      "repeat": { "cooldown": "3d", "max": 5 }
+    },
+    {
+      "id": "test_world/summary",
+      "title": "Summary",
+      "giver": "test_conductor",
+      "task_mode": "sequence",
+      "tasks": [
+        { "type": "quests", "quests": ["test_farmer/seed_hunting", "test_world/far_signal"] },
+        { "type": "counter", "id": "frontier:freight/iron", "count": 128 },
+        { "type": "region", "id": "millbrook" },
+        { "type": "trigger", "id": "frontier:scarecrow_field" }
+      ],
+      "rewards": [ { "type": "item", "item": "minecraft:gold_ingot" } ]
+    },
+    {
+      "id": "test_world/builder",
+      "title": "Builder",
+      "giver": "test_conductor",
+      "repeat": { "cooldown": "6h" },
+      "tasks": [
+        { "type": "talk", "giver": "test_conductor" },
+        { "type": "place_block", "block": "minecraft:oak_planks", "count": 10 },
+        { "type": "break_block", "block": "#minecraft:logs", "count": 4 }
+      ]
+    }
+  ]
+}

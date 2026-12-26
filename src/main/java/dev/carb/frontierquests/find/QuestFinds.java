@@ -23,6 +23,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import dev.carb.frontierquests.api.quest.GiveResult;
 
+/** Mob drops: ordinary quest items, and once-only quest invitations reserved for the killer's owner. */
 public final class QuestFinds {
     private static UUID finding;
     private record Pending(LivingDropsEvent event, ServerPlayer killer) {}
@@ -63,6 +64,7 @@ public final class QuestFinds {
             pending.add(new Pending(event, player));
     }
 
+    /** World side effects wait until event dispatch finished, so even a late cancellation wins. */
     public static void flush(MinecraftServer server) {
         if (pending.isEmpty()) return;
         List<Pending> ready = pending.stream().filter(p -> p.killer().server == server).toList();
@@ -93,6 +95,7 @@ public final class QuestFinds {
         }
     }
 
+    /** Stop supplying an item once all the tasks that ask for it are done, even if another task keeps the quest active. */
     private static boolean needsItem(ServerPlayer player, ActiveTasks.Drop drop, ItemStack stack) {
         for (int i = 0; i < drop.quest().tasks().size(); i++) {
             var def = drop.quest().tasks().get(i).def();

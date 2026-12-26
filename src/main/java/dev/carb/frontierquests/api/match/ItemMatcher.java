@@ -16,6 +16,13 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
+/**
+ * Which stacks count: an item ({@code "minecraft:wheat_seeds"}), any item of a tag ({@code "#c:ingots/iron"}),
+ * or an item that carries given components ({@code {"id": "mymod:receipt", "components": {...}}}): the
+ * stack must have each component of the patch with an equal value, and none the patch removes. A plain item
+ * matches whatever components the stack has. Optional {@code predicates} add registered conditions
+ * ({@link ItemPredicate}, all must pass), preserved in snapshots so carried counts use the same filter on both sides.
+ */
 public record ItemMatcher(RegistryMatcher<Item> item, DataComponentPatch components, List<ItemPredicate> predicates) {
     private static final Codec<ItemMatcher> OBJECT = RecordCodecBuilder.create(i -> i.group(
             RegistryMatcher.ITEM.fieldOf("id").forGetter(ItemMatcher::item),
@@ -27,6 +34,7 @@ public record ItemMatcher(RegistryMatcher<Item> item, DataComponentPatch compone
             e -> e.map(m -> m, item -> new ItemMatcher(item, DataComponentPatch.EMPTY)),
             m -> m.components.isEmpty() && m.predicates.isEmpty() ? Either.right(m.item) : Either.left(m));
 
+    /** Over the network: the id or tag, components, and predicates. */
     public static final StreamCodec<RegistryFriendlyByteBuf, ItemMatcher> STREAM_CODEC = StreamCodec.of(
             (buf, m) -> {
                 buf.writeBoolean(m.item.isTag());
@@ -53,6 +61,7 @@ public record ItemMatcher(RegistryMatcher<Item> item, DataComponentPatch compone
         this(item, components, List.of());
     }
 
+    /** This matcher with more predicates, all of which must pass too (this one if there are none). */
     public ItemMatcher withPredicates(List<ItemPredicate> more) {
         if (more.isEmpty())
             return this;

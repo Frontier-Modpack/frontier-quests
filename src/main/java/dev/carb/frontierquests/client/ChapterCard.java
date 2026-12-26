@@ -16,14 +16,31 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 
+/**
+ * The chapter card: when the player reaches a chapter of the story, "Chapter 5" small and the chapter's title
+ * large come up on a dark band across the upper third of the screen, as a chapter opens in a film. It fades in, stays,
+ * fades out, with one far toll of a bell; the game goes on underneath and nothing has to be pressed.
+ * <p>
+ * It waits for a quiet screen: no screen open (dialogue, journal, pause), no cutscene or whatever else another mod
+ * registered ({@link dev.carb.frontierquests.api.client.ChapterCards}), the player in the world for a few seconds (a
+ * jump at login shows once the world is up). Then it waits {@link #SETTLE} ticks more, so a scene that starts right
+ * after the quest that opened the chapter goes first. A card on the screen pauses, hidden, while a screen is open or a
+ * scene plays, and goes on afterwards. Several chapters reached at once: only the last one shows (a later card arriving
+ * before the first one came up takes its place). Client only, client thread; nothing runs while no card is waiting.
+ */
 public final class ChapterCard {
+    /** Ticks of fading in, staying and fading out: 1.5 s, 4.5 s, 1.5 s. */
     private static final int FADE_IN = 30, STAY = 90, FADE_OUT = 30, TOTAL = FADE_IN + STAY + FADE_OUT;
+    /** Quiet ticks before a card comes up (1.5 s). */
     private static final int SETTLE = 30;
+    /** A player just in the world (login, respawn, another dimension) waits until he has been there this long (5 s). */
     private static final int JOINED = 100;
+    /** Height of the dark band, and how dark it is at its middle. */
     private static final int BAND = 74;
     private static final int BAND_ALPHA = 0xA8;
     private static final float TITLE_SCALE = 2.5f;
     private static final int TITLE_COLOR = 0xFFE08A;
+    /** The short gold rules on both sides of "Chapter 5": length and gap from the words. */
     private static final int RULE = 28, RULE_GAP = 6;
 
     private static final List<BooleanSupplier> WAITS = new ArrayList<>();
@@ -36,15 +53,18 @@ public final class ChapterCard {
 
     private ChapterCard() {}
 
+    /** See {@link dev.carb.frontierquests.api.client.ChapterCards#waitWhile}. */
     public static void waitWhile(BooleanSupplier busy) {
         WAITS.add(busy);
     }
 
+    /** The server says the player reached a chapter: the card waits for a quiet screen. */
     public static void queue(JournalPackets.ChapterToast chapter) {
         pending = chapter;
         quiet = 0;
     }
 
+    /** Leaving the world: nothing is shown in the next one. */
     static void clear() {
         pending = null;
         showing = null;
@@ -52,6 +72,7 @@ public final class ChapterCard {
         quiet = 0;
     }
 
+    /** Every client tick: waits, brings the card up, ages it. */
     static void tick() {
         if (pending == null && showing == null)
             return;
@@ -86,6 +107,7 @@ public final class ChapterCard {
         return false;
     }
 
+    /** The GUI layer: the band, the chapter's number between two short rules, the title large under it. */
     static void render(GuiGraphics g, DeltaTracker delta) {
         JournalPackets.ChapterToast card = showing;
         if (card == null)
@@ -105,7 +127,7 @@ public final class ChapterCard {
         g.fillGradient(0, middle, w, top + BAND, dark, 0);
 
         int textAlpha = Math.round(alpha * 255);
-        if (textAlpha < 5)
+        if (textAlpha < 5)          // the font draws an alpha under 4 fully opaque
             return;
         Component header = card.number() == 0 ? Component.translatable("frontier_quests.card.prologue")
                 : Component.translatable("frontier_quests.card.chapter", card.number());
@@ -128,6 +150,7 @@ public final class ChapterCard {
         g.pose().popPose();
     }
 
+    /** 0 → 1 while fading in, 1 while staying, 1 → 0 while fading out; eased at both ends. */
     private static float alpha(float t) {
         float a;
         if (t < FADE_IN)

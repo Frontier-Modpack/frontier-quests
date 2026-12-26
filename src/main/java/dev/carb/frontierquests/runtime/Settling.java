@@ -29,18 +29,28 @@ import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.Nullable;
 import dev.carb.frontierquests.api.quest.CompleteResult;
 
+/**
+ * Brings active quests up to date after something changed: recomputes their state tasks ({@link StateTasks}) and
+ * completes the ones that are done, for an online player or, in their absence, for an offline one.
+ */
 final class Settling {
+    /** The state task types looked at again at login. */
     private static final List<TaskType<?>> STATE_TYPES = List.of(ItemTask.TYPE, CounterTask.TYPE, QuestsTask.TYPE,
             RegionTask.TYPE, EntityAtTask.TYPE, RestoreTask.TYPE, SiteTask.TYPE, AdvancementTask.TYPE, StatTask.TYPE,
             BiomeTask.TYPE, StructureTask.TYPE, DimensionTask.TYPE);
 
     private Settling() {}
 
+    /**
+     * Recomputes the state tasks of an active quest and completes it if the tasks are done. A quest with a giver, or a
+     * delivery quest, completes only if {@code fromDelivery}. Returns whether it completed the quest.
+     */
     static boolean settle(ServerPlayer player, UUID owner, Quest quest, boolean fromDelivery) {
         MinecraftServer server = player.server;
         QuestState state = QuestProgress.get(server).state(owner, quest.id());
         if (state == null || !state.isActive())
             return false;
+        // in a sequence a state task further on can only move once the ones before it are done: go over them again
         int passes = quest.taskMode() == Quest.TaskMode.SEQUENCE ? quest.tasks().size() : 1;
         for (int pass = 0; pass < passes; pass++) {
             boolean changed = false;
@@ -52,15 +62,18 @@ final class Settling {
             if (!changed)
                 break;
         }
+        // a delivery or a quest with a giver closes only at the giver, also when its goods are shared: each
+        // player goes back, whoever brought the goods
         if ((quest.giver().isPresent() || Delivery.isDelivery(quest)) && !fromDelivery)
             return false;
         if (!QuestStates.areTasksDone(server, owner, quest))
             return false;
         if (!Together.missing(server, quest).isEmpty())
-            return false;
+            return false; // a shared quest: it waits until every active player has taken it
         return QuestStates.complete(player, quest.id()) == CompleteResult.OK;
     }
 
+    /** Settles every active quest of the player that has a state task (at login). */
     static void settleAll(ServerPlayer player) {
         ActiveTasks idx = RuntimeIndex.get(player.server);
         Set<String> seen = new HashSet<>();
@@ -69,12 +82,17 @@ final class Settling {
                 settleEntries(player, idx.entries(type, player.getUUID()), seen);
     }
 
+    /** Settles the quests of these entries, each quest once ({@code seen} collects the owner and quest). */
     static void settleEntries(ServerPlayer player, List<ActiveTasks.Entry> entries, Set<String> seen) {
         for (ActiveTasks.Entry entry : entries)
             if (seen.add(entry.owner() + "|" + entry.quest().id()))
                 settle(player, entry.owner(), entry.quest(), false);
     }
 
+    /**
+     * After a task of an owner moved without the owner acting: settles the quest if they are online ({@code actor}
+     * first, when it is them), else completes it in their absence if it is ready.
+     */
     static void settleOwner(MinecraftServer server, ActiveTasks.Entry entry, @Nullable ServerPlayer actor) {
         ServerPlayer online = actor != null && actor.getUUID().equals(entry.owner()) ? actor
                 : server.getPlayerList().getPlayer(entry.owner());
@@ -84,6 +102,7 @@ final class Settling {
             completeOfflineIfReady(server, entry.owner(), entry.quest());
     }
 
+    /** Completes an active quest of a player who is offline if its tasks are done and nobody holds it back. */
     static void completeOfflineIfReady(MinecraftServer server, UUID owner, Quest quest) {
         if (QuestStates.status(server, owner, quest) == QuestStatus.ACTIVE
                 && quest.giver().isEmpty() && !Delivery.isDelivery(quest)
@@ -94,6 +113,11 @@ final class Settling {
         }
     }
 
+    /**
+     * Who is on board changed (a {@code together} quest taken, a member removed or gone inactive): settles the active
+     * together quests of everybody, online players by {@link #settle} and offline members by completing them in their
+     * absence, and refreshes the journals (they show who is still missing). Events only, a handful of quests.
+     */
     static void settleTogether(MinecraftServer server) {
         List<Quest> together = Quests.book().quests().stream().filter(Quest::together).toList();
         if (together.isEmpty())

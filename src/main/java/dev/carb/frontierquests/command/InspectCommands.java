@@ -27,6 +27,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 
+/** {@code /fq validate} (quests, then the chapters of the story) and {@code /fq list [giver]}: read-only views of the loaded quest book (admin). */
 final class InspectCommands {
     private static final int MAX_VALIDATION_LINES = 50;
 
@@ -69,6 +70,7 @@ final class InspectCommands {
         return 1;
     }
 
+    /** The chapters of the story with their missions and the quests each one holds (phase 1 of the chapters). */
     private static void printStory(CommandSourceStack src, StoryIndex story) {
         if (story.story().isEmpty()) {
             reply(src, Component.translatable("frontier_quests.command.validate.no_story"));

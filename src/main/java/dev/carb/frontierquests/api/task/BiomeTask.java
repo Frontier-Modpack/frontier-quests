@@ -11,6 +11,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 
+/**
+ * Reach a biome, or any biome of a tag.
+ * <p>JSON fields: "biome" (id or #tag), "dimension" (only there; default: anywhere).
+ */
 public record BiomeTask(RegistryMatcher<Biome> biome, Optional<ResourceKey<Level>> dimension) implements PlaceTask {
     public static final TaskType<BiomeTask> TYPE = new TaskType<>(FrontierQuests.id("biome"), RecordCodecBuilder.mapCodec(i -> i.group(
             RegistryMatcher.codec(Registries.BIOME).fieldOf("biome").forGetter(BiomeTask::biome),

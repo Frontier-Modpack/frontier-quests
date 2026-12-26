@@ -7,6 +7,11 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Optional;
 import net.minecraft.util.StringRepresentable;
 
+/**
+ * Makes a quest repeatable: {@code reset: "daily"} (offered again every game day, like the contracts),
+ * {@code cooldown} (after completion: {@code "3d"} game days, {@code "6h"} game hours, or a number of
+ * ticks), and {@code max} (completions allowed; none = unlimited). An empty object repeats without end.
+ */
 public record Repeat(Optional<Reset> reset, Optional<Long> cooldownTicks, Optional<Integer> max) {
     public static final long TICKS_PER_DAY = 24000;
     public static final long TICKS_PER_HOUR = 1000;
@@ -27,6 +32,7 @@ public record Repeat(Optional<Reset> reset, Optional<Long> cooldownTicks, Option
         }
     }
 
+    /** {@code 3d}, {@code 6h} or a plain number of ticks (a JSON number or a string of digits). */
     static final Codec<Long> COOLDOWN = Codec.either(Codec.LONG, Codec.STRING).comapFlatMap(
             e -> e.map(ticks -> positive(ticks), Repeat::parseDuration),
             ticks -> ticks % TICKS_PER_DAY == 0 ? Either.right(ticks / TICKS_PER_DAY + "d")

@@ -1,5 +1,10 @@
 package dev.carb.frontierquests.api.quest;
 
+/**
+ * What a quest asks of another quest before it is offered: it completed ({@code mail/first_letter}), one of its tasks
+ * completed ({@code mail/first_letter#0} is its first task), or it was taken ({@code mail/special_delivery@active}:
+ * accepted and still under way, or already completed).
+ */
 public record Requirement(String questId, int task, boolean taken) {
     private static final String TAKEN_SUFFIX = "@active";
 

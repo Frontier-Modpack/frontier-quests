@@ -10,12 +10,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
+/** Server-side extension for actions on a player's active and completed journal pages. */
 public final class JournalActions {
     public record Action(String id, Component label, boolean enabled, Component explanation) {}
 
     public interface Provider {
         List<Action> actions(ServerPlayer player, Quest quest);
 
+        /** Recheck world conditions here too; the journal never grants permission to change the world. */
         void execute(ServerPlayer player, Quest quest, String actionId);
     }
 
@@ -23,6 +25,7 @@ public final class JournalActions {
 
     private JournalActions() {}
 
+    /** Register once during setup, with a unique provider id. */
     public static void register(ResourceLocation id, Provider provider) {
         if (PROVIDERS.putIfAbsent(id, provider) != null)
             throw new IllegalArgumentException("Duplicate journal action provider " + id);
@@ -41,6 +44,7 @@ public final class JournalActions {
         return actions;
     }
 
+    /** A forged, stale, disabled or foreign action never reaches its provider. */
     public static boolean execute(ServerPlayer player, Quest quest, ResourceLocation providerId, String actionId) {
         Provider provider = PROVIDERS.get(providerId);
         if (provider == null || !canRead(player, quest))

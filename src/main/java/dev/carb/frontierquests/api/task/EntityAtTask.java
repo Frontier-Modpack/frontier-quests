@@ -14,6 +14,10 @@ import net.minecraft.world.level.Level;
 
 import dev.carb.frontierquests.api.ConditionDef;
 
+/**
+ * An entity of a type is inside an area and satisfies every condition (for instance a train with a player aboard).
+ * <p>JSON fields: "entity", the area fields of {@link Area}, "dimension" (default overworld), "conditions" (condition list).
+ */
 public record EntityAtTask(RegistryMatcher<EntityType<?>> entity, Area area, ResourceKey<Level> dimension,
                            List<ConditionDef> conditions) implements TaskDef {
     public static final TaskType<EntityAtTask> TYPE = new TaskType<>(FrontierQuests.id("entity_at"), RecordCodecBuilder.mapCodec(i -> i.group(

@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
 import org.jetbrains.annotations.Nullable;
 
+/** One wrapped line of text; inline item icons are drawn over their placeholder glyphs and styled links are clickable. */
 final class TextRow implements ScrollList.Row {
     private final List<Glyph> glyphs;
     private final FormattedCharSequence line;
@@ -37,7 +38,7 @@ final class TextRow implements ScrollList.Row {
         Style under = hovered ? font.getSplitter().componentStyleAtWidth(line, mx - x - indent) : null;
         if (under != null && under.getClickEvent() != null
                 && under.getClickEvent().getAction() == net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND)
-            highlightLink(g, font, under, x + indent, y);
+            highlightLink(g, font, under, x + indent, y);   // a link (a zone): a soft glow behind the whole word
         g.drawString(font, line, x + indent, y, TEXT, false);
         for (Glyph glyph : glyphs)
             drawIcon(g, glyph.stack(), x + indent + glyph.x() + 1, y);
@@ -48,8 +49,9 @@ final class TextRow implements ScrollList.Row {
         }
     }
 
+    /** A translucent teal box behind the run of characters that share the hovered link's style. */
     private void highlightLink(GuiGraphics g, Font font, Style link, int x0, int y) {
-        int[] span = {-1, 0, 0};
+        int[] span = {-1, 0, 0};    // start, end, running width
         line.accept((i, style, cp) -> {
             int w = font.width(FormattedCharSequence.codepoint(cp, style));
             if (style.equals(link)) {

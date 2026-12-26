@@ -20,6 +20,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.common.util.FakePlayer;
 
+/** Sends a read-only, player-specific journal snapshot to the other players online. Server thread only. */
 public final class QuestSharing {
     private static final long COOLDOWN_NANOS = 5_000_000_000L;
     private static final Map<UUID, Long> LAST_SHARE = new HashMap<>();
@@ -31,6 +32,7 @@ public final class QuestSharing {
 
     private QuestSharing() {}
 
+    /** Shares a quest the sender currently has in their journal, using their progress as the snapshot. */
     public static Result share(ServerPlayer sender, String questId) {
         if (sender == null || sender instanceof FakePlayer)
             return Result.INVALID_PLAYER;
@@ -44,6 +46,7 @@ public final class QuestSharing {
                 || status == QuestStatus.OFFERED && state.isCompleted()))
             return Result.NOT_RECEIVED;
 
+        // JournalView handles repeatable quests in their cooldown window: they remain COMPLETED in the journal.
         QuestView view = JournalView.of(sender).quests().stream()
                 .filter(candidate -> candidate.id().equals(quest.id()))
                 .findFirst().orElse(null);
@@ -75,10 +78,12 @@ public final class QuestSharing {
         LAST_SHARE.remove(player);
     }
 
+    /** Clears transient rate-limit state when a server stops. */
     public static void reset() {
         LAST_SHARE.clear();
     }
 
+    /** Test seam for deterministic cooldown/recipient tests. */
     public static void setTestHooks(LongSupplier testClock,
                                     BiConsumer<ServerPlayer, JournalPackets.SharedQuest> testTransport) {
         clock = testClock;

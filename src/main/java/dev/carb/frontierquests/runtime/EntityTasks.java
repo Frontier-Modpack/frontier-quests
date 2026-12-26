@@ -14,9 +14,11 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
+/** The {@code entity_at} state tasks: an entity of a kind in an area, checked every 20 ticks for the owners online. */
 public final class EntityTasks {
     private EntityTasks() {}
 
+    /** Current task value (0 or 1), or {@code null} when this isn't an entity task. */
     @Nullable
     public static Long value(ServerPlayer player, UUID owner, Quest quest, int taskIndex) {
         if (!(quest.tasks().get(taskIndex).def() instanceof EntityAtTask task))
@@ -27,6 +29,7 @@ public final class EntityTasks {
         return matchingPlayer(level, task, candidates(player, owner, quest)) == null ? 0L : 1L;
     }
 
+    /** Rechecks active entity tasks every 20 ticks. Only indexed tasks are visited and each query is limited to its area. */
     public static void tick(MinecraftServer server, Collection<ServerPlayer> players, int tickCount) {
         if (tickCount % 20 != 0)
             return;
@@ -47,6 +50,7 @@ public final class EntityTasks {
         }
     }
 
+    /** Who the entity may count for: the owner only (quests are personal). */
     private static List<ServerPlayer> candidates(ServerPlayer player, UUID owner, Quest quest) {
         return player.getUUID().equals(owner) ? List.of(player) : List.of();
     }
@@ -74,6 +78,7 @@ public final class EntityTasks {
         return null;
     }
 
+    /** The owner among the players of this step, or null when they are not one of them. */
     @Nullable
     private static ServerPlayer online(UUID owner, Collection<ServerPlayer> players) {
         for (ServerPlayer player : players)

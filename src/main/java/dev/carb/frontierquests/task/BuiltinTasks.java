@@ -27,6 +27,7 @@ import dev.carb.frontierquests.api.task.TradeTask;
 import dev.carb.frontierquests.api.task.TriggerTask;
 import dev.carb.frontierquests.api.task.UseBlockTask;
 
+/** The task types of Frontier Quests. */
 public final class BuiltinTasks {
     private BuiltinTasks() {}
 

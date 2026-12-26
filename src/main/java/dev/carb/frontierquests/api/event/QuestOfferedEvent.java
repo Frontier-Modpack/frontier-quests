@@ -4,6 +4,7 @@ import dev.carb.frontierquests.api.quest.Quest;
 import java.util.UUID;
 import net.neoforged.bus.api.Event;
 
+/** Posted on {@code NeoForge.EVENT_BUS} when a quest has just become OFFERED to an owner (its giver has a new quest). */
 public class QuestOfferedEvent extends Event {
     private final UUID owner;
     private final Quest quest;
@@ -13,6 +14,7 @@ public class QuestOfferedEvent extends Event {
         this.quest = quest;
     }
 
+    /** The id of the player the quest is offered to. */
     public UUID getOwner() {
         return owner;
     }

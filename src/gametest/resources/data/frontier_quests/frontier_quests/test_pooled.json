@@ -1,0 +1,44 @@
+{
+  "line": "test_pooled",
+  "title": "Pooled deliveries",
+  "giver": "test_rt_npc",
+  "quests": [{
+    "id": "test_pooled/delivery",
+    "title": "Shared wheat",
+    "together": true,
+    "tasks": [{"type":"deliver", "item":"minecraft:wheat", "count":4, "pooled":true, "per_colonist":0.5}],
+    "rewards": [{"type":"item", "item":"minecraft:iron_nugget", "count":2}],
+    "pool_rewards": [{"type":"item", "item":"minecraft:diamond", "count":1}]
+  }, {
+    "id": "test_pooled/defaults",
+    "title": "Shared by default",
+    "together": true,
+    "tasks": [{"type":"deliver", "item":"minecraft:wheat", "count":4},
+              {"type":"deliver", "item":"minecraft:book", "count":1},
+              {"type":"deliver", "item":"minecraft:bread", "count":4, "pooled":false},
+              {"type":"deliver", "item":"minecraft:apple", "count":4, "per_colonist":0}]
+  }, {
+    "id": "test_pooled/alone",
+    "title": "Personal by default",
+    "tasks": [{"type":"deliver", "item":"minecraft:wheat", "count":4}]
+  }, {
+    "id": "test_pooled/migrate",
+    "title": "Once personal, now shared",
+    "together": true,
+    "tasks": [{"type":"deliver", "item":"minecraft:wheat", "count":4},
+              {"type":"deliver", "item":"minecraft:bread", "count":2}]
+  }, {
+    "id": "test_pooled/hand_made",
+    "title": "Shared loaves, each baked by hand",
+    "together": true,
+    "tasks": [{"type":"deliver", "item":"minecraft:bread", "count":4, "pooled":true, "per_colonist":0, "made_by_self":true}]
+  }, {
+    "id": "test_pooled/weekly",
+    "title": "Shared every week",
+    "together": true,
+    "repeat": {"cooldown": "1d"},
+    "tasks": [{"type":"deliver", "item":"minecraft:wheat", "count":2}],
+    "rewards": [{"type":"item", "item":"minecraft:iron_nugget", "count":1}],
+    "pool_rewards": [{"type":"item", "item":"minecraft:diamond", "count":1}]
+  }]
+}

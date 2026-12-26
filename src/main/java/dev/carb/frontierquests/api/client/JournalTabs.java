@@ -23,9 +23,13 @@ import net.minecraft.util.GsonHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
+/** Client extension point: other mods can add journal pages without a dependency from quests to them. */
 public final class JournalTabs {
+    /** Height in pixels of the tab strip. */
     public static final int HEIGHT = 22;
+    /** Id of the built-in quests tab. */
     public static final ResourceLocation QUESTS_ID = ResourceLocation.fromNamespaceAndPath("frontier_quests", "quests");
+    /** Id of the built-in Album tab: the collections, out of the quests. */
     public static final ResourceLocation ALBUM_ID = ResourceLocation.fromNamespaceAndPath("frontier_quests", "album");
     private static final Map<ResourceLocation, Tab> TABS = new LinkedHashMap<>();
 
@@ -40,12 +44,14 @@ public final class JournalTabs {
 
     private JournalTabs() {}
 
+    /** Each journal page calls this when it closes, so the journal reopens on the page the reader left. */
     public static void remember(ResourceLocation id) {
         JsonObject state = new JsonObject();
         state.addProperty("tab", id.toString());
         Bookmarks.write(BOOKMARK, state);
     }
 
+    /** Opens the journal on the page the reader last left (the quests if that page is gone or never chosen). */
     public static void openLast() {
         Minecraft mc = Minecraft.getInstance();
         String saved = GsonHelper.getAsString(Bookmarks.read(BOOKMARK), "tab", QUESTS_ID.toString());
@@ -54,6 +60,7 @@ public final class JournalTabs {
         mc.setScreen(tab == null ? new JournalScreen((String) null) : tab.screen.get());
     }
 
+    /** Register once during client setup. Suppliers run on the client thread; counts need no polling packets. */
     public static void register(ResourceLocation id, Supplier<Component> title, Supplier<ItemStack> icon,
                                 Supplier<Screen> screen, IntSupplier unreadCount) {
         Tab tab = new Tab(Objects.requireNonNull(title), Objects.requireNonNull(icon),
@@ -62,6 +69,7 @@ public final class JournalTabs {
             throw new IllegalArgumentException("Duplicate journal tab: " + id);
     }
 
+    /** Pages add these widgets in init and reserve HEIGHT above their content. */
     public static List<Button> buttons(ResourceLocation selected, int x, int y, int width) {
         List<Button> buttons = new ArrayList<>();
         int index = 0;

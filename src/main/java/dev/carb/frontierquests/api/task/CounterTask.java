@@ -9,7 +9,14 @@ import dev.carb.frontierquests.api.TaskType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.StringRepresentable;
 
+/**
+ * A counter written by code reaches {@code count}: a global one (the freight totals, one value for the whole
+ * server) or, with {@code scope: "player"}, the counter of the player who does the quest (e.g. mail receipts).
+ * Either way it is a state task: it counts what happened before the quest was accepted.
+ * <p>JSON fields: "id" (counter id), "count" (positive), "scope" ("global" default, or "player").
+ */
 public record CounterTask(ResourceLocation id, long count, Scope scope) implements TaskDef {
+    /** Whose counter the task reads. {@code "world"} is read as {@code "global"} (one value for the whole world). */
     public enum Scope implements StringRepresentable {
         GLOBAL("global"), PLAYER("player");
 

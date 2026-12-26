@@ -10,6 +10,7 @@ import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
+/** Kill and craft tasks: player actions counted through the active index, in the order the task mode allows. */
 public final class ActionTasks {
     private ActionTasks() {}
 

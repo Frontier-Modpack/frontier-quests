@@ -26,6 +26,11 @@ import dev.carb.frontierquests.trade.Trade;
 import dev.carb.frontierquests.trade.TradeIndex;
 import dev.carb.frontierquests.trade.Trades;
 
+/**
+ * An immutable snapshot of every quest line and quest, with the indices the engine needs. A reload builds a
+ * new one and swaps it in ({@link Quests#set}); hold on to one only for as long as you use it. If two lines
+ * define the same quest id the first (by line id) wins and the copy is dropped.
+ */
 public final class QuestBook implements QuestCatalog {
     public static final QuestBook EMPTY = new QuestBook(List.of(), ValidationReport.EMPTY);
 
@@ -39,14 +44,18 @@ public final class QuestBook implements QuestCatalog {
     private final Map<String, List<Quest>> watchers;
     private final List<Quest> withStart;
     private final List<Album> albums;
+    /** The album page each collector holds, and the page each piece sits on (the first, if a piece is listed twice). */
     private final Map<String, Album> pageOf = new java.util.HashMap<>(), pieceOf = new java.util.HashMap<>();
     private final List<Quest> withDrops;
     private final Set<ResourceLocation> variantCounters;
     private final Map<ResourceLocation, String> homeGivers;
+    /** The choices of every line by id, and the choice each of their quests belongs to (the first, if listed twice). */
     private final Map<String, QuestChoice> choices = new LinkedHashMap<>();
     private final Map<String, QuestChoice> choiceOf = new java.util.HashMap<>();
     private final ValidationReport report;
+    /** The chapters of the story over this book, for the story they were worked out from (see {@link #story()}). */
     private volatile StoryIndex storyIndex;
+    /** Which quest is of which trade, for the trades it was worked out from (see {@link #trades()}). */
     private volatile TradeIndex tradeIndex;
 
     public QuestBook(Collection<QuestLine> input, ValidationReport report) {
@@ -77,9 +86,10 @@ public final class QuestBook implements QuestCatalog {
             for (String id : quest.allRequirements()) {
                 try {
                     List<Quest> waiting = dependentMap.computeIfAbsent(Requirement.parse(id).questId(), k -> new ArrayList<>());
-                    if (waiting.isEmpty() || waiting.get(waiting.size() - 1) != quest)
+                    if (waiting.isEmpty() || waiting.get(waiting.size() - 1) != quest)   // named twice (in both lists)
                         waiting.add(quest);
                 } catch (IllegalArgumentException ignored) {
+                    // The validator reports malformed requirements.
                 }
             }
             for (Task task : quest.tasks())
@@ -118,9 +128,13 @@ public final class QuestBook implements QuestCatalog {
         this.homeGivers = homeGivers(quests.values());
     }
 
+    /**
+     * Who each line belongs to: the giver who hands out the most of its quests (on a tie the first one in the book). A
+     * line is a giver's own when it belongs to them; the others it offers are lines lent to it.
+     */
     private static Map<ResourceLocation, String> homeGivers(Collection<Quest> all) {
         Map<ResourceLocation, Map<String, Integer>> counts = new LinkedHashMap<>();
-        for (Quest quest : all)
+        for (Quest quest : all)   // every quest of the book sits in a line
             quest.giver().ifPresent(g -> counts.computeIfAbsent(quest.line(), k -> new LinkedHashMap<>()).merge(g, 1, Integer::sum));
         Map<ResourceLocation, String> out = new java.util.HashMap<>();
         counts.forEach((line, byGiver) -> {
@@ -136,6 +150,7 @@ public final class QuestBook implements QuestCatalog {
         return Collections.unmodifiableMap(out);
     }
 
+    /** Whether the line is this giver's own: the one who hands out the most of its quests (see {@link #homeGivers}). */
     public boolean isHomeLine(ResourceLocation line, String giver) {
         return giver.equals(homeGivers.get(line));
     }
@@ -167,24 +182,29 @@ public final class QuestBook implements QuestCatalog {
         return quests.size();
     }
 
+    /** The choices of every line ({@code choices}), in book order. */
     public Collection<QuestChoice> choices() {
         return Collections.unmodifiableCollection(choices.values());
     }
 
+    /** The choice with this id, or null. */
     @Nullable
     public QuestChoice choice(String id) {
         return choices.get(id);
     }
 
+    /** The choice this quest is one answer of, or null. */
     @Nullable
     public QuestChoice choiceOf(String questId) {
         return choiceOf.get(questId);
     }
 
+    /** The quests a giver offers (its own and those inherited from a line). */
     public List<Quest> byGiver(String giver) {
         return byGiver.getOrDefault(giver, List.of());
     }
 
+    /** The quests taken by using this block ({@code accept_at}), in book order. */
     public List<Quest> acceptedAt(ResourceLocation block) {
         return byAcceptBlock.getOrDefault(block, List.of());
     }
@@ -193,14 +213,21 @@ public final class QuestBook implements QuestCatalog {
         return byGiver.keySet();
     }
 
+    /**
+     * One entry of a quest's {@code requires}, read once when the book is built: the requirement (null if it is
+     * malformed; the validator reports it) and the quest it names (null if the book has none).
+     */
     public record Required(@Nullable Requirement requirement, @Nullable Quest quest) {}
 
+    /** The {@code requires} of a quest, in its order. Asked for every quest at each journal sync, so it never parses. */
     public List<Required> required(Quest quest) {
         if (quest.requires().isEmpty())
             return List.of();
+        // a quest of another book (a reload in between, a test) is read on the spot
         return quests.get(quest.id()) == quest ? required.get(quest.id()) : read(quest.requires());
     }
 
+    /** The {@code requires_any} of a quest, in its order, read once like {@link #required}. */
     public List<Required> requiredAny(Quest quest) {
         if (quest.requiresAny().isEmpty())
             return List.of();
@@ -220,29 +247,41 @@ public final class QuestBook implements QuestCatalog {
         return Collections.unmodifiableList(out);
     }
 
+    /** The quests that list this one in their {@code requires} or {@code requires_any}: offered or hidden again when it changes. */
     public List<Quest> dependents(String questId) {
         return dependents.getOrDefault(questId, List.of());
     }
 
+    /** The quests with a {@code quests} task that asks for this one: their progress changes when it is completed. */
     public List<Quest> watchers(String questId) {
         return watchers.getOrDefault(questId, List.of());
     }
 
+    /**
+     * A collection as the journal shows it: the quest that collects ({@code collector}, with a {@code quests} task) and
+     * its pieces, the collection quests that task lists, in the order written.
+     */
     public record Album(Quest collector, List<Quest> pieces) {}
 
+    /** The collections of the book, in book order. */
     public List<Album> albums() {
         return albums;
     }
 
+    /**
+     * The album page this quest collects ({@link Album#collector}), or null: a page of the Album of the journal, never offered, opened by its first piece and closed by showing it to its giver.
+     */
     @Nullable
     public Album albumPage(Quest quest) {
         return pageOf.get(quest.id());
     }
 
+    /** Whether the quest is the collector of an album page. */
     public boolean isAlbumPage(Quest quest) {
         return pageOf.containsKey(quest.id());
     }
 
+    /** The album page this quest is a piece of, or null. */
     @Nullable
     public Album albumWithPiece(Quest quest) {
         return pieceOf.get(quest.id());
@@ -268,14 +307,17 @@ public final class QuestBook implements QuestCatalog {
         return List.copyOf(out);
     }
 
+    /** The quests given by an event ({@code start}). */
     public List<Quest> withStart() {
         return withStart;
     }
 
+    /** The quests whose active state makes mobs drop items ({@code drops}). */
     public List<Quest> withDrops() {
         return withDrops;
     }
 
+    /** Whether a description variant of some quest reads this counter: when it changes, pages may change. */
     public boolean variantsRead(ResourceLocation counter) {
         return variantCounters.contains(counter);
     }
@@ -284,6 +326,10 @@ public final class QuestBook implements QuestCatalog {
         return report;
     }
 
+    /**
+     * The chapters of the loaded story over this book ({@link StoryIndex}), worked out the first time they are asked
+     * and kept until the story or the book is swapped: on a reload the quests and the story load in either order.
+     */
     public StoryIndex story() {
         Story current = Stories.story();
         StoryIndex index = storyIndex;
@@ -294,6 +340,7 @@ public final class QuestBook implements QuestCatalog {
         return index;
     }
 
+    /** The loaded trades over this book ({@link TradeIndex}), worked out when first asked and again when they are swapped. */
     public TradeIndex trades() {
         List<Trade> current = Trades.all();
         TradeIndex index = tradeIndex;
@@ -304,19 +351,23 @@ public final class QuestBook implements QuestCatalog {
         return index;
     }
 
+    /** The chapter of the story that holds this quest, or {@link Story#NO_CHAPTER}. */
     public int chapterOf(String questId) {
         return story().chapterOf(questId);
     }
 
+    /** The mission of the story that holds this quest, or null. */
     @Nullable
     public Mission missionOf(String questId) {
         return story().missionOf(questId);
     }
 
+    /** The goals of the missions of a chapter: when all are done (or closed by a choice) the next chapter opens. */
     public List<String> goalsOf(int chapter) {
         return story().goalsOf(chapter);
     }
 
+    /** The chapter from which this giver's side quests open, or {@link Story#NO_CHAPTER}. */
     public int opensAt(String giver) {
         return story().opensAt(giver);
     }

@@ -27,9 +27,22 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
+/**
+ * Keeps each player's client copy of the journal up to date, and only when something they see changed.
+ * <ul>
+ *   <li>Whatever changes a quest of an owner ({@code QuestStates}: accept, progress, complete, abandon...),
+ *       a pin, a reload or a login only <em>marks the player dirty</em> (a set insert);</li>
+ *   <li>once per tick the dirty players are flushed: the journal is rebuilt ({@link JournalView}) and compared
+ *       with what was last sent; only the differences go out ({@link JournalPackets.Sync}), nothing if there are none.</li>
+ * </ul>
+ * Server thread only. A player that logs in starts from nothing (the first Sync has {@code reset}). What each client
+ * has is kept in memory for the players online, forgotten at logout and when the server stops ({@link #reset}).
+ */
 public final class JournalSync {
+    /** Pages per packet when a whole journal is sent, to stay far under the packet size limit. */
     private static final int BATCH = 24;
 
+    /** What the client of one player has: pages, progress, the titles of linked quests ({@link QuestLinks}), pins. */
     private static final class State {
         final QuestBook book;
         final Map<String, QuestInfo> infos = new HashMap<>();
@@ -54,36 +67,45 @@ public final class JournalSync {
 
     private JournalSync() {}
 
+    // --- marking ---
+
+    /** Something the player sees may have changed; they are looked at at the end of this tick. */
     public static void markDirty(ServerPlayer player) {
         DIRTY.add(player.getUUID());
     }
 
+    /** Something changed for a player's progress. */
     public static void markOwner(MinecraftServer server, UUID owner) {
         ServerPlayer self = server.getPlayerList().getPlayer(owner);
         if (self != null)
             markDirty(self);
     }
 
+    /** Everybody online (the quest book was reloaded, a giver was renamed). */
     public static void markAll(MinecraftServer server) {
         for (ServerPlayer player : server.getPlayerList().getPlayers())
             markDirty(player);
     }
 
+    /** A player logged in: their client has nothing, send everything. */
     public static void onLogin(ServerPlayer player) {
         STATES.remove(player.getUUID());
         markDirty(player);
     }
 
+    /** A player left: what their client had is forgotten. */
     public static void onLogout(ServerPlayer player) {
         STATES.remove(player.getUUID());
         DIRTY.remove(player.getUUID());
     }
 
+    /** The server stopped: forgets every client. */
     public static void reset() {
         STATES.clear();
         DIRTY.clear();
     }
 
+    /** Flushes the players marked dirty. Called once per server tick; a tick with nobody dirty costs an isEmpty. */
     public static void tick(MinecraftServer server) {
         if (DIRTY.isEmpty())
             return;
@@ -96,6 +118,11 @@ public final class JournalSync {
         }
     }
 
+    /**
+     * Sends the titles that {@code <quest:id>} links in the pages of {@code views} need, for pages the player sees
+     * outside the journal (the talk window of a giver shows offered quests, which have no journal page). Quests the
+     * client already has a page or a title for are skipped. Call before the packet that shows the pages.
+     */
     public static void sendRefs(ServerPlayer player, List<QuestView> views) {
         State state = STATES.get(player.getUUID());
         if (state == null || state.book != Quests.book())
@@ -109,6 +136,12 @@ public final class JournalSync {
                     Optional.empty(), refs));
     }
 
+    // --- the diff ---
+
+    /**
+     * Compares the player's journal with what their client has and hands the packets that bring it up to date to
+     * {@code out}. Returns whether anything was sent. Public so that tests can read the packets.
+     */
     public static boolean flush(ServerPlayer player, Consumer<JournalPackets.Sync> out) {
         QuestBook book = Quests.book();
         State state = STATES.get(player.getUUID());
@@ -163,6 +196,7 @@ public final class JournalSync {
         if (!reset && infos.isEmpty() && dyns.isEmpty() && removed.isEmpty() && pins.isEmpty() && givers.isEmpty() && skins.isEmpty() && refs.isEmpty() && story.isEmpty() && album.isEmpty() && trades.isEmpty() && happenings.isEmpty() && journalGivers.isEmpty())
             return false;
 
+        // pages in batches, each with the progress of its quests; everything else rides with the last batch
         List<DynEntry> rest = new ArrayList<>(dyns);
         int sent = 0;
         do {

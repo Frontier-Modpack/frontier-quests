@@ -1,0 +1,19 @@
+{
+  "line": "test_offer_limit",
+  "title": "Test Offer Limit",
+  "giver": "test_offer_npc",
+  "quests": [
+    { "id": "test_offer_limit/side_1", "title": "Side 1", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_offer_limit/main_1", "title": "Main 1", "main": true, "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_offer_limit/side_2", "title": "Side 2", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_offer_limit/daily", "title": "Daily", "repeat": { "reset": "daily" }, "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_offer_limit/main_2", "title": "Main 2", "main": true, "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_offer_limit/side_3", "title": "Side 3", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_offer_limit/fair_day", "title": "Fair Day", "event": true, "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_offer_limit/round", "title": "Round", "giver": "test_offer_parts_npc", "main": true, "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_offer_limit/round_part", "title": "Round Part", "giver": "test_offer_parts_npc", "main": true,
+      "requires": [ "test_offer_limit/round@active" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_offer_limit/round_other", "title": "Round Other", "giver": "test_offer_parts_npc", "main": true,
+      "tasks": [ { "type": "checkmark" } ] }
+  ]
+}

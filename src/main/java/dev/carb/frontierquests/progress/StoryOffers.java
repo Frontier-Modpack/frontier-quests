@@ -22,10 +22,37 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.Nullable;
 
+/**
+ * What the story makes of one player's offers now. Reads only; server thread only.
+ * <ul>
+ * <li><b>Missions</b> (the yellow offers): for each mission of the chapter reached, the next quest on offer among those
+ * its goals still need (the goals first need what they require, so the quests are visited requirements first, goals
+ * after, then the {@code includes}), one per mission and none while one of them is under way: so three at most in the
+ * whole town. Besides them, every branch of a {@code requires_any} on the way to a goal while no branch of that group is
+ * done or under way; the other
+ * ways of a choice whose one way is a mission; a {@code together} quest of the story that another player already took
+ * (it waits for everybody); and the quests of the town ({@code together}, {@code one_at_a_time}) of a chapter that a
+ * companion reached and the player not yet (the gate opens them for everybody: they are the town's story).</li>
+ * <li><b>Held</b>: the other quests the goals need, which wait for their turn (the step after comes when the one before
+ * is done), except those a step under way waits for with a {@code quests} task and its parts ({@code requires
+ * "<it>@active"}), which are missions with it.</li>
+ * <li>The side quests under way that count against {@link SideLimit}.</li>
+ * </ul>
+ * Past the last chapter written there are no missions here: the yellow is the {@code main} field again
+ * ({@link #mission}). Without a story nothing changes ({@link View#NONE}).
+ * <p>
+ * Worked out at most once per tick for each player, and again after any change of quest state (the cache is emptied
+ * with the chapters', {@link StoryProgress#forget}): the marks over the townsfolk ask for every giver every two seconds.
+ */
 final class StoryOffers {
+    /**
+     * The story's view of one player's offers. {@code story}: the pack has chapters; {@code inStory}: the player has not
+     * gone past the last chapter written; {@code sideByGiver}: the side quests under way that count, by giver.
+     */
     record View(boolean story, boolean inStory, Set<String> missions, Set<String> held, Map<String, Integer> sideByGiver) {
         static final View NONE = new View(false, false, Set.of(), Set.of(), Map.of());
 
+        /** The side quests under way that count, of every giver. */
         int sideActive() {
             int n = 0;
             for (int each : sideByGiver.values())
@@ -33,11 +60,13 @@ final class StoryOffers {
             return n;
         }
 
+        /** Whether this giver's limit of side quests under way is reached (never without a story or a limit). */
         boolean giverFull(String giver) {
             int max = SideLimit.perGiver();
             return story && max > 0 && sideByGiver.getOrDefault(giver, 0) >= max;
         }
 
+        /** Whether the limit of side quests under way is reached (never without a story or a limit). */
         boolean sideFull() {
             int max = SideLimit.max();
             return story && max > 0 && sideActive() >= max;
@@ -50,6 +79,7 @@ final class StoryOffers {
 
     private StoryOffers() {}
 
+    /** Empties the cache (with the chapters', at any change of quest state, story or world). */
     static void forget() {
         CACHE.clear();
     }
@@ -64,6 +94,11 @@ final class StoryOffers {
         return view;
     }
 
+    /**
+     * Whether the quest is a mission of the story for the player now: one under way taken as a mission (it stays one
+     * after the chapter changes, {@link QuestState#mission}), one offered as a mission now, one done as a mission. Past
+     * the last chapter written, and in a pack without a story, the {@code main} field.
+     */
     static boolean mission(MinecraftServer server, QuestProgress prog, UUID player, Quest quest) {
         StoryIndex index = Quests.book().story();
         if (index.chapterCount() == 0)
@@ -112,9 +147,13 @@ final class StoryOffers {
             }
             if (!busy && next != null)
                 missions.add(next);
+            // a step under way that waits for other steps of the mission (a "quests" task: Three Keys waits for the
+            // two keys) does not hold them back: they are offered with it, or the mission would never close
             for (String id : waited)
                 if (steps.steps.contains(id) && statuses.of(book.quest(id)) == QuestStatus.OFFERED)
                     missions.add(id);
+            // nor does a step hold back its own parts (requires "<it>@active"): Grist Mill wants flour, and A Turn of the
+            // Crank, which opens the sale of the millstone, comes while it is under way
             for (String id : steps.steps)
                 if (GiverOffers.partOfActive(book.quest(id), underWay) && statuses.of(book.quest(id)) == QuestStatus.OFFERED)
                     missions.add(id);
@@ -128,17 +167,20 @@ final class StoryOffers {
             held.addAll(steps.steps);
             steps.branches.forEach(held::addAll);
         }
+        // a together quest of the story another player took waits for everybody: it is in front, as a mission
         for (String id : held) {
             Quest quest = book.quest(id);
             if (quest.together() && statuses.of(quest) == QuestStatus.OFFERED && GiverOffers.takenByAnother(prog, player, quest))
                 missions.add(id);
         }
+        // the other ways of a choice whose one way is a mission are offered with it
         for (String id : List.copyOf(missions))
             for (String other : book.quest(id).excludes()) {
                 Quest way = book.quest(other);
                 if (way != null && statuses.of(way) == QuestStatus.OFFERED)
                     missions.add(other);
             }
+        // the town's quests of a chapter a companion reached: open for everybody, and his story is the town's
         int town = Math.min(StoryProgress.reachedByAnyone(prog), count - 1);
         for (int chapter = reached + 1; chapter <= town; chapter++)
             for (String id : index.questsOf(chapter)) {
@@ -150,6 +192,7 @@ final class StoryOffers {
         return new View(true, true, Set.copyOf(missions), Set.copyOf(held), side);
     }
 
+    /** The quests a quest's {@code quests} tasks wait for (an entry with {@code @active} too: taking it is the step). */
     private static List<String> waitedFor(Quest quest) {
         List<String> out = new ArrayList<>();
         for (Task task : quest.tasks())
@@ -162,11 +205,18 @@ final class StoryOffers {
         return out;
     }
 
+    /** The quests a mission's goals still need, requirements before what requires them, and the open branch groups. */
     private static final class Steps {
         final List<String> steps = new ArrayList<>();
         final List<List<String>> branches = new ArrayList<>();
     }
 
+    /**
+     * Visits a quest not settled: what it requires first (hard requirements, past chapters too), then each group of
+     * branches with no branch completed (the branches themselves are a group, without those a choice closed; what they
+     * require are steps), then itself.
+     * A quest already visited for an earlier mission of the chapter stays with that one.
+     */
     private static void visit(QuestBook book, QuestProgress prog, UUID player, String id, Set<String> seen, Steps out) {
         Quest quest = book.quest(id);
         if (quest == null || StoryProgress.settled(book, prog, player, id) || !seen.add(id))
@@ -185,7 +235,7 @@ final class StoryOffers {
             for (String branch : group) {
                 Quest way = book.quest(branch);
                 if (way == null || StoryProgress.settled(book, prog, player, branch) || !seen.add(branch))
-                    continue;
+                    continue;   // a way closed by a choice is not one of them
                 requirements(book, prog, player, way, seen, out);
                 open.add(branch);
             }
@@ -194,6 +244,7 @@ final class StoryOffers {
         }
     }
 
+    /** Each quest's status asked once. */
     private record Statuses(MinecraftServer server, QuestProgress prog, UUID player, @Nullable ServerPlayer entity,
                             Map<String, QuestStatus> known) {
         Statuses(MinecraftServer server, QuestProgress prog, UUID player, @Nullable ServerPlayer entity) {

@@ -11,6 +11,7 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 
+/** Registers the client side of the quest screens: keys, the HUD layer, the chapter card, and clearing the journal on leaving. */
 public final class ClientEvents {
     private ClientEvents() {}
 
@@ -35,6 +36,7 @@ public final class ClientEvents {
             event.registerAboveAll(FrontierQuests.id("chapter_card"), ChapterCard::render);
         }
 
+        /** The pin option changed in the config screen: tell the server, if we are on one. */
         @SubscribeEvent
         static void configReloaded(net.neoforged.fml.event.config.ModConfigEvent.Reloading event) {
             if (event.getConfig().getSpec() == dev.carb.frontierquests.config.QuestsConfig.CLIENT_SPEC)

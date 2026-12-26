@@ -9,6 +9,7 @@ import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
+/** The items of Frontier Quests. */
 public final class QuestItems {
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(FrontierQuests.MODID);
 

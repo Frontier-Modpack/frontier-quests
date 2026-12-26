@@ -1,0 +1,86 @@
+{
+  "line": "test_blocks",
+  "title": "Block action tests",
+  "giver": "test_rt_npc",
+  "quests": [
+    {
+      "id": "test_blocks/use_block",
+      "tasks": [
+        {
+          "type": "use_block",
+          "block": "#minecraft:buttons",
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "item": "minecraft:stick"
+        }
+      ],
+      "title": "Use Block"
+    },
+    {
+      "id": "test_blocks/break_block",
+      "tasks": [
+        {
+          "type": "break_block",
+          "block": "minecraft:stone",
+          "count": 2
+        }
+      ],
+      "title": "Break Block"
+    },
+    {
+      "id": "test_blocks/place_block",
+      "tasks": [
+        {
+          "type": "place_block",
+          "block": "#minecraft:planks",
+          "count": 1
+        },
+        {
+          "type": "place_block",
+          "block": "minecraft:stone",
+          "count": 1
+        }
+      ],
+      "title": "Place Block"
+    },
+    {
+      "id": "test_blocks/sequence_break",
+      "task_mode": "sequence",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_blocks:break_go"
+        },
+        {
+          "type": "break_block",
+          "block": "minecraft:stone"
+        }
+      ],
+      "title": "Sequence Break"
+    },
+    {
+      "id": "test_blocks/restore",
+      "tasks": [
+        {
+          "type": "restore",
+          "group": "test_ruin"
+        }
+      ],
+      "title": "Restore"
+    },
+    {
+      "id": "test_blocks/site",
+      "tasks": [
+        {
+          "type": "site",
+          "site": "test_site",
+          "stage": "walls"
+        }
+      ],
+      "title": "Site"
+    }
+  ]
+}

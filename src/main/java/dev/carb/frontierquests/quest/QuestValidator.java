@@ -54,11 +54,23 @@ import dev.carb.frontierquests.api.quest.Task;
 import dev.carb.frontierquests.api.quest.ValidationIssue;
 import dev.carb.frontierquests.api.quest.ValidationReport;
 
+/**
+ * Checks loaded quests for mistakes: duplicate ids, requirements and {@code quests} tasks that point nowhere,
+ * dependency cycles, quests nobody could ever get or finish, unknown items, blocks and entities, chances out
+ * of range. Pure function of the lines: it can run again later (with the registered givers) for
+ * {@code /fq validate}.
+ */
 public final class QuestValidator {
+    /** Longest hud text the pinned list shows without cutting (about 24 characters, with some slack). */
     private static final int MAX_HUD = 26;
 
     private QuestValidator() {}
 
+    /**
+     * {@code requires_change} ids that name no town change ({@link TownChangeState#known}).
+     * Checked when {@code /fq validate} runs, not at load: the changes are another mod's data and may load after the
+     * quests. An unknown change would keep the quest locked for ever.
+     */
     public static List<ValidationIssue> changeIssues(Collection<Quest> quests) {
         List<ValidationIssue> out = new ArrayList<>();
         for (Quest quest : quests)
@@ -69,6 +81,11 @@ public final class QuestValidator {
         return out;
     }
 
+    /**
+     * @param lines      every line that parsed, duplicates included
+     * @param loadIssues what went wrong while parsing, kept in the report
+     * @param knownGiver whether an id is a registered quest giver; null skips the check
+     */
     public static ValidationReport validate(Collection<QuestLine> lines, List<ValidationIssue> loadIssues,
                                             @Nullable Predicate<String> knownGiver) {
         List<ValidationIssue> issues = new ArrayList<>(loadIssues);
@@ -90,6 +107,13 @@ public final class QuestValidator {
         return new ValidationReport(issues);
     }
 
+    /**
+     * The choices of the lines: an id of its own, a title and a description, at least
+     * two known quests of the same giver, each listing all the others in its {@code excludes} (taking one closes a quest
+     * only through that quest's own list),
+     * each with its answer ({@code choice_label}) and offered by that giver from its list, each in one choice only. A
+     * {@code choice_label} outside any choice is never shown.
+     */
     private static void checkChoices(Collection<QuestLine> lines, Map<String, Quest> byId, List<ValidationIssue> issues) {
         Map<String, String> choiceOf = new HashMap<>();
         Set<String> ids = new HashSet<>();
@@ -138,6 +162,21 @@ public final class QuestValidator {
                 issues.add(ValidationIssue.warn(quest.id(), "choice_label without a choice that lists the quest: never shown"));
     }
 
+    /**
+     * The story's problems: what {@link StoryIndex} found while working
+     * out the chapters (unknown quests, a quest in two chapters, a requirement in a later chapter), and
+     * <ul>
+     * <li>a {@code requires_any} (or {@code requires_mode: any}) of a quest in a chapter with no branch reachable by
+     * then: a branch in that chapter or before, or a side quest whose giver is open by then;</li>
+     * <li>the quests of one choice (a line's {@code choices}, or two quests that exclude each other) in two missions;</li>
+     * <li>a giver opened by no chapter, unless the story is {@code partial} (written in blocks);</li>
+     * <li>a quest with {@code main} in its JSON when the story is whole: the chapters are the main road ({@link
+     * Quest#main()});</li>
+     * <li>a giver who comes to town ({@link GiverInfo#arrivesOn}) opened by a chapter other than the one holding
+     * its arrival.</li>
+     * </ul>
+     * Run when the server has started and by {@code /fq validate}, when the givers are registered.
+     */
     public static List<ValidationIssue> storyIssues(QuestBook book, StoryIndex index, @Nullable Predicate<String> knownGiver,
                                                     Function<String, Optional<ResourceLocation>> arrivesOn) {
         List<ValidationIssue> issues = new ArrayList<>(index.issues());
@@ -211,10 +250,12 @@ public final class QuestValidator {
         return issues;
     }
 
+    /** Who comes to town later, from the registered givers ({@link GiverInfo#arrivesOn}). */
     public static Function<String, Optional<ResourceLocation>> registeredArrivals() {
         return giver -> Givers.get(giver).flatMap(GiverInfo::arrivesOn);
     }
 
+    /** Whether a quest can be done by {@code chapter}: in it or before, or a side quest whose giver is open (or never gated). */
     private static boolean reachableBy(QuestBook book, StoryIndex index, String id, int chapter) {
         Quest quest = book.quest(id);
         if (quest == null)
@@ -226,6 +267,7 @@ public final class QuestValidator {
         return opens == Story.NO_CHAPTER || opens <= chapter;
     }
 
+    /** Whether the quest gives this trigger: as a reward, on accept, to the pool or from a step ({@code fires}). */
     private static boolean gives(Quest quest, ResourceLocation trigger) {
         for (List<RewardDef> list : List.of(quest.rewards(), quest.onAccept(), quest.poolRewards()))
             for (RewardDef reward : list)
@@ -254,7 +296,7 @@ public final class QuestValidator {
         onPath.add(id);
         for (String dep : byId.get(id).dependencies()) {
             if (!byId.containsKey(dep) || dep.equals(id))
-                continue;
+                continue; // unknown ids are reported by the quest; a self reference too
             if (onPath.contains(dep)) {
                 List<String> cycle = new ArrayList<>();
                 boolean in = false;
@@ -274,6 +316,7 @@ public final class QuestValidator {
         done.add(id);
     }
 
+    /** The checks of one quest; also the context the definitions report to. */
     private static final class Check implements ValidationContext {
         private final Quest quest;
         private final Map<String, Quest> byId;
@@ -288,6 +331,7 @@ public final class QuestValidator {
             this.issues = issues;
         }
 
+        /** The entries of {@code requires} or {@code requires_any} ({@code field}): well formed, known, not itself. */
         private void requirements(String field, List<String> ids) {
             for (String id : ids) {
                 Requirement requirement;
@@ -307,12 +351,14 @@ public final class QuestValidator {
             }
         }
 
+        /** The quest ids of well-formed requirements (malformed ones are reported by {@link #requirements}). */
         private static Set<String> questIds(List<String> ids) {
             Set<String> out = new HashSet<>();
             for (String id : ids) {
                 try {
                     out.add(Requirement.parse(id).questId());
                 } catch (IllegalArgumentException ignored) {
+                    // reported by requirements()
                 }
             }
             return out;
@@ -333,6 +379,7 @@ public final class QuestValidator {
             checkRepeat();
         }
 
+        /** Somebody must be able to hand the quest out, and its icon must exist. */
         private void checkAccess() {
             if (quest.giver().isEmpty() && quest.start().isEmpty() && !quest.fixed())
                 error("has no giver and no start trigger: nobody could ever get it (without an NPC, write \"giver\": \"journal\")");
@@ -362,6 +409,7 @@ public final class QuestValidator {
                     warn("requires_any repeats '" + id + "', already in requires");
         }
 
+        /** Sister quests exclude each other: a choice, not a dependency (no cycle check). */
         private void checkExclusions() {
             Set<String> needed = new HashSet<>();
             if (quest.requiresMode() == Quest.RequiresMode.ALL)
@@ -410,6 +458,7 @@ public final class QuestValidator {
         }
 
         private void checkStartTriggers() {
+            // the Album: nobody offers a collection, it comes from its start
             if (quest.collection() && !quest.hasStart() && !quest.fixed() && !quest.hidden())
                 warn("is in the collections line but has no start: nobody offers a collection, so it never begins");
             if (!quest.find() && !quest.hasStart())
@@ -432,6 +481,7 @@ public final class QuestValidator {
             part = "";
         }
 
+        /** The task types that can start a quest. */
         private static boolean isStartType(Object def) {
             return def instanceof JoinTask || def instanceof TriggerTask || def instanceof KillTask
                     || def instanceof UseBlockTask || def instanceof LocationTask || def instanceof ItemTask
@@ -457,7 +507,7 @@ public final class QuestValidator {
                         ? "is a sequence with no tasks" : "has no tasks: it could never be completed");
             if (quest.showAllTasks() && quest.taskMode() != Quest.TaskMode.SEQUENCE)
                 warn("show_all_tasks only changes a sequence: the other quests show every task already");
-            boolean delivers = false, toQuestGiver = false;
+            boolean delivers = false, toQuestGiver = false;   // a deliver task with its own giver needs none from the quest
             for (int i = 0; i < quest.tasks().size(); i++) {
                 var def = quest.tasks().get(i).def();
                 part = "task " + i + " (" + def.type().id() + ")";
@@ -473,6 +523,9 @@ public final class QuestValidator {
                 }
                 if (def instanceof ItemTask item && item.consume().isPresent() && quest.deliver().isEmpty())
                     warn("sets 'consume' but the quest has no 'deliver' field: the item is not handed over");
+                if (def instanceof ItemTask item && item.usedUp()
+                        && (quest.deliver().isPresent() || quest.taskMode() == Quest.TaskMode.ANY || i == quest.tasks().size() - 1))
+                    warn("sets 'used_up' but no later task uses the items (or the quest is a delivery or 'any')");
                 checkPooled(i);
                 def.validate(this);
                 quest.tasks().get(i).gives().ifPresent(g -> item(g.item().id()));
@@ -485,6 +538,7 @@ public final class QuestValidator {
                 warn("sets 'deliver' but has no deliver task");
         }
 
+        /** Shared (pooled) deliveries and their {@code per_colonist} scale. */
         private void checkPooled(int index) {
             Task task = quest.tasks().get(index);
             var def = task.def();
@@ -495,6 +549,8 @@ public final class QuestValidator {
                     error("pooled requires an item delivery task");
                 if (!Delivery.consumes(quest, index))
                     error("pooled deliveries must consume items");
+                // made_by_self is allowed: each player pours in only what his own hands made
+                // the shared target grows with the colonists: a count written by hand would disagree with the counter
                 if (task.perColonist() > 0 && task.title().filter(t -> !t.contains(dev.carb.frontierquests.api.text.Texts.COUNT)
                         && java.util.regex.Pattern.compile("(?<![\\w.])" + def.target() + "(?![\\w.])").matcher(t).find()).isPresent())
                     warn("title writes the count of a shared delivery by hand; use " + dev.carb.frontierquests.api.text.Texts.COUNT);
@@ -504,6 +560,7 @@ public final class QuestValidator {
                 error("per_colonist requires pooled and a finite nonnegative value");
         }
 
+        /** Actions on accept and rewards. */
         private void checkActions() {
             for (int i = 0; i < quest.onAccept().size(); i++) {
                 var def = quest.onAccept().get(i);
@@ -535,6 +592,7 @@ public final class QuestValidator {
 
         private static final Pattern VARIANT_ID = Pattern.compile("[a-z0-9_]+");
 
+        /** Description variants: an id fit for a translation key and given once, a description, a valid condition. */
         private void checkVariants() {
             Set<String> ids = new HashSet<>();
             for (int i = 0; i < quest.variants().size(); i++) {
@@ -552,6 +610,7 @@ public final class QuestValidator {
             part = "";
         }
 
+        /** The quests a variant's condition names must exist, also inside an {@code all}. */
         private void checkWhenQuests(QuestVariant.When when) {
             if (when instanceof QuestVariant.QuestDone done)
                 quest(done.questId());
@@ -561,6 +620,7 @@ public final class QuestValidator {
 
         private static final Pattern MARKUP_ITEM = Pattern.compile("<item:([a-z0-9_.-]+:[a-z0-9_./-]+)");
 
+        /** An {@code <item>} of the markup naming no item loses its icon (or shows as raw text without {@code |words}); tags are not bound yet at load: not checked. */
         private void checkMarkupItems() {
             List<String> texts = new ArrayList<>(List.of(quest.title(), quest.subtitle(), quest.description(), quest.hud(), quest.fact(), quest.hint()));
             quest.variants().forEach(v -> texts.add(v.description()));

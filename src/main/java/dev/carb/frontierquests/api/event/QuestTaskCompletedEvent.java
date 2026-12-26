@@ -6,6 +6,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.Event;
 import org.jetbrains.annotations.Nullable;
 
+/** Posted once when an active task moves from below its target to its target. */
 public final class QuestTaskCompletedEvent extends Event {
     private final @Nullable ServerPlayer player;
     private final Quest quest;
@@ -19,8 +20,10 @@ public final class QuestTaskCompletedEvent extends Event {
         this.task = task;
     }
 
+    /** Null when progress changes for an offline player. */
     public @Nullable ServerPlayer getPlayer() { return player; }
     public Quest getQuest() { return quest; }
     public UUID getOwner() { return owner; }
+    /** Zero-based index in the quest's tasks. */
     public int getTask() { return task; }
 }

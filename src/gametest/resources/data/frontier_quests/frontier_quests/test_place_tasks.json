@@ -1,0 +1,27 @@
+{
+  "line": "test_place_tasks",
+  "title": "Test Place Tasks",
+  "giver": "test_place_npc",
+  "quests": [
+    { "id": "test_place_tasks/biome", "title": "Biome", "tasks": [
+      { "type": "biome", "biome": "#minecraft:is_overworld", "dimension": "minecraft:overworld" },
+      { "type": "biome", "biome": "minecraft:the_end" } ] },
+    { "id": "test_place_tasks/dimension", "title": "Dimension", "tasks": [
+      { "type": "dimension", "dimension": "minecraft:overworld" },
+      { "type": "dimension", "dimension": "minecraft:the_nether" } ] },
+    { "id": "test_place_tasks/structure", "title": "Structure", "tasks": [
+      { "type": "structure", "structure": "minecraft:buried_treasure" } ] },
+    { "id": "test_place_tasks/advancement", "title": "Advancement", "tasks": [
+      { "type": "advancement", "advancement": "minecraft:story/mine_stone" },
+      { "type": "advancement", "advancement": "minecraft:recipes/misc/charcoal" } ] },
+    { "id": "test_place_tasks/stat", "title": "Statistics", "tasks": [
+      { "type": "stat", "stat": "minecraft:jump", "count": 5 },
+      { "type": "stat", "stat": "minecraft:jump", "count": 7, "since_start": false },
+      { "type": "stat", "stat": { "type": "minecraft:mined", "value": "minecraft:stone" }, "count": 2 } ] },
+    { "id": "test_place_tasks/gate", "title": "Gate", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_place_tasks/biome_start", "title": "Biome Start", "requires": [ "test_place_tasks/gate@active" ],
+      "start": [ { "type": "biome", "biome": "#minecraft:is_overworld" } ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_place_tasks/advancement_start", "title": "Advancement Start", "requires": [ "test_place_tasks/gate@active" ],
+      "start": [ { "type": "advancement", "advancement": "minecraft:story/smelt_iron" } ], "tasks": [ { "type": "checkmark" } ] }
+  ]
+}

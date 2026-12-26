@@ -11,11 +11,19 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+/**
+ * The titles a client needs for the {@code <quest:id>} links in the pages it is sent: a page can link to a quest the
+ * player has no page for, and the link shows that quest's title. Each title is sent to a player once.
+ */
 final class QuestLinks {
     private static final Pattern QUEST_LINK = Pattern.compile("<quest:([^>\\s]+)>");
 
     private QuestLinks() {}
 
+    /**
+     * Titles of the quests that these pages link to, that the player has no page for ({@code present}) and that were
+     * not sent yet ({@code sent}, which gets the new ones).
+     */
     static List<QuestRef> newRefs(List<QuestInfo> infos, Set<String> present, Set<String> sent) {
         List<QuestRef> out = new ArrayList<>();
         for (QuestInfo info : infos) {

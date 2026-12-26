@@ -1,0 +1,22 @@
+{
+  "line": "test_offer_pick",
+  "title": "Test Offer Pick",
+  "giver": "test_offer_pick_npc",
+  "choices": [
+    { "id": "test_offer_pick/how_to_help", "title": "How to Help", "subtitle": "Three ways, one road",
+      "description": "The giver cannot decide. \"Help me one way.\"", "icon": "minecraft:compass",
+      "quests": [ "test_offer_pick/way_x", "test_offer_pick/way_y", "test_offer_pick/way_z" ] }
+  ],
+  "quests": [
+    { "id": "test_offer_pick/plain_1", "title": "Plain 1", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_offer_pick/way_x", "title": "Way X", "choice_label": "The X way",
+      "excludes": [ "test_offer_pick/way_y", "test_offer_pick/way_z" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_offer_pick/way_y", "title": "Way Y", "choice_label": "The Y way",
+      "excludes": [ "test_offer_pick/way_x", "test_offer_pick/way_z" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_offer_pick/way_z", "title": "Way Z", "choice_label": "The Z way",
+      "excludes": [ "test_offer_pick/way_x", "test_offer_pick/way_y" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_offer_pick/plain_2", "title": "Plain 2", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_offer_pick/plain_3", "title": "Plain 3", "subtitle": "Waits behind", "description": "Readable while it waits.",
+      "tasks": [ { "type": "checkmark" } ] }
+  ]
+}

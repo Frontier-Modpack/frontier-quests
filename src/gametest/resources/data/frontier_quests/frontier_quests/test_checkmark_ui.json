@@ -1,0 +1,31 @@
+{
+  "title": "Checkmark UI Tests",
+  "quests": [
+    {
+      "id": "test_checkmark_ui/sequence",
+      "title": "Sequence Checkmark",
+      "task_mode": "sequence",
+      "tasks": [
+        { "type": "trigger", "id": "test_checkmark_ui:ready" },
+        { "type": "checkmark" }
+      ]
+    },
+    {
+      "id": "test_checkmark_ui/all",
+      "title": "All Tasks Checkmark",
+      "tasks": [
+        { "type": "trigger", "id": "test_checkmark_ui:ready" },
+        { "type": "checkmark" }
+      ]
+    },
+    {
+      "id": "test_checkmark_ui/any",
+      "title": "Any Task Checkmark",
+      "task_mode": "any",
+      "tasks": [
+        { "type": "trigger", "id": "test_checkmark_ui:ready" },
+        { "type": "checkmark" }
+      ]
+    }
+  ]
+}

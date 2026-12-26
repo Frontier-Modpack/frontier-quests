@@ -26,6 +26,11 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.jetbrains.annotations.Nullable;
 import dev.carb.frontierquests.api.quest.QuestStatus;
 
+/**
+ * The moves of the quest state machine: accept, give, abandon, admin reset and complete. Each one stores the new state,
+ * tells the runtime and the journal ({@link StateHooks}) and posts the events, including {@link QuestOfferedEvent} for
+ * the quests the move made OFFERED to this player or to the others.
+ */
 final class QuestTransitions {
     private QuestTransitions() {}
 
@@ -49,13 +54,16 @@ final class QuestTransitions {
                 return AcceptResult.NOT_OFFERED;
             }
         }
-        if (TakenAtLimit.full(player, quest))
+        if (TakenAtLimit.full(player, quest))             // a series taken at a block: two under way at a time
             return AcceptResult.SERIES_FULL;
-        if (sideFull(server, prog, owner, quest))
+        if (sideFull(server, prog, owner, quest))         // one side quest under way for each giver
             return AcceptResult.SIDE_FULL;
+        // taking a new offer may show the next quest its giver was holding back
         String giver = GiverOffers.isNewOffer(prog, owner, quest) ? Givers.offeredBy(quest).orElse(null) : null;
         Map<String, OfferEvents.Offer> before = giver == null ? Map.of()
                 : OfferEvents.offers(GiverOffers.offered(server, prog, owner, player, giver), owner);
+        // a together quest taken by someone is in front for everybody else from now on; a quest done
+        // one at a time leaves the others' offers
         Map<ServerPlayer, Boolean> othersSaw = quest.oneAtATime() || quest.together() && !GiverOffers.takenByAnother(prog, owner, quest)
                 ? othersSaw(server, owner, quest) : Map.of();
         List<Event> chapters = activate(server, prog, owner, quest);
@@ -63,16 +71,20 @@ final class QuestTransitions {
         if (giver != null) {
             Map<String, OfferEvents.Offer> after =
                     new LinkedHashMap<>(OfferEvents.offers(GiverOffers.offered(server, prog, owner, player, giver), owner));
-            for (Event event : chapters)
+            for (Event event : chapters)    // already announced with the chapter the move opened
                 if (event instanceof QuestOfferedEvent offered && offered.getOwner().equals(owner))
                     after.remove(offered.getQuest().id());
             OfferEvents.postNewlyOffered(after, before);
         }
         tellOthers(server, quest, othersSaw);
-        StoryProgress.post(chapters);
+        StoryProgress.post(chapters);       // taking one way of a choice can close a chapter's goal
         return AcceptResult.OK;
     }
 
+    /**
+     * A side quest the limits count ({@link SideLimit}), while the player already has as many under way as they allow:
+     * in all, or of the quest's giver.
+     */
     private static boolean sideFull(MinecraftServer server, QuestProgress prog, UUID owner, Quest quest) {
         if (!SideLimit.sideKind(quest) || StoryProgress.takenAsMission(prog, owner, quest))
             return false;
@@ -96,7 +108,7 @@ final class QuestTransitions {
         }
         if (quest.hasStart())
             prog.ownerOrCreate(owner).received.add(questId);
-        if (force)
+        if (force)          // a forced give is a new start (a loan again, an admin): what it hands over comes again
             prog.ownerOrCreate(owner).handed.remove(questId);
         List<Event> chapters = activate(player.server, prog, owner, quest);
         NeoForge.EVENT_BUS.post(new QuestAcceptedEvent(player, quest, owner));
@@ -104,6 +116,10 @@ final class QuestTransitions {
         return GiveResult.OK;
     }
 
+    /**
+     * ACTIVE with zeroed progress; a repeat keeps its completions and the time of the last one, and joins the pool of its
+     * run. Marked as a mission when the story needs it now. Returns the chapters the move opened, to post at the end.
+     */
     private static List<Event> activate(MinecraftServer server, QuestProgress prog, UUID owner, Quest quest) {
         boolean mission = StoryProgress.takenAsMission(prog, owner, quest);
         OwnerData data = prog.ownerOrCreate(owner);
@@ -116,9 +132,11 @@ final class QuestTransitions {
             state.setStatus(QuestStatus.ACTIVE);
             state.clearProgress(quest.tasks().size());
         }
+        // taken again in the same run (after an abandon): the task items it handed over do not come twice
         OwnerData.Handed handed = data.handed.get(quest.id());
         if (handed != null && handed.run() == state.run())
             state.restoreGifts(handed.tasks() & givesMask(quest));
+        // a new run of a repeatable joins the pool of the run under way, or opens the next one if that was closed
         state.setPoolEdition(PooledDelivery.openEdition(server, quest));
         PooledDelivery.activate(server, quest);
         state.setClaimed(false);
@@ -142,6 +160,8 @@ final class QuestTransitions {
         QuestState state = prog.state(owner, questId);
         if (state == null || !state.isActive())
             return AbandonResult.NOT_ACTIVE;
+        // with a story file the missions stay (QuestState.mission), every side quest can go, a main one too: nobody
+        // is stuck with three side quests under way; without one, the main quests stay
         if (Quests.book().story().chapterCount() > 0 ? state.mission() : quest.main())
             return AbandonResult.MAIN_QUEST;
         if (quest.hasStart())
@@ -149,8 +169,10 @@ final class QuestTransitions {
         if (quest.fixed())
             return AbandonResult.FIXED_QUEST;
         rememberHanded(prog.owner(owner), quest, state);
+        // a quest done one at a time, given up, goes back to the others' offers
         Map<ServerPlayer, Boolean> othersSaw = quest.oneAtATime() ? othersSaw(player.server, owner, quest) : Map.of();
         if (state.completions() > 0) {
+            // abandoning a repeat goes back to the completed state it came from
             state.setStatus(QuestStatus.COMPLETED);
             state.clearProgress(quest.tasks().size());
             state.setClaimed(true);
@@ -165,6 +187,7 @@ final class QuestTransitions {
         return AbandonResult.OK;
     }
 
+    /** Whether each other player online is offered the quest now, before a move that may change it. */
     private static Map<ServerPlayer, Boolean> othersSaw(MinecraftServer server, UUID owner, Quest quest) {
         Map<ServerPlayer, Boolean> out = new HashMap<>();
         for (ServerPlayer other : server.getPlayerList().getPlayers())
@@ -173,14 +196,16 @@ final class QuestTransitions {
         return out;
     }
 
+    /** After the move: the others' journals are synced again, and those newly offered the quest are told. */
     private static void tellOthers(MinecraftServer server, Quest quest, Map<ServerPlayer, Boolean> othersSaw) {
         othersSaw.forEach((other, saw) -> {
-            StateHooks.changed(server, other.getUUID());
+            StateHooks.changed(server, other.getUUID());       // the journal's greyed title of a waiting offer may go
             if (!saw && GiverOffers.offeredNow(other, quest))
                 NeoForge.EVENT_BUS.post(new QuestOfferedEvent(other.getUUID(), quest));
         });
     }
 
+    /** Keeps, past an abandon, the task items the run under way already handed over ({@link OwnerData.Handed}). */
     private static void rememberHanded(OwnerData data, Quest quest, QuestState state) {
         long gifts = state.giftFlags() & givesMask(quest);
         if (gifts == 0)
@@ -190,6 +215,7 @@ final class QuestTransitions {
         data.handed.put(quest.id(), new OwnerData.Handed(state.run(), kept | gifts));
     }
 
+    /** Bit n: task n hands over an item when it is done (its {@code gives}); its {@code fires} trigger is not counted. */
     private static long givesMask(Quest quest) {
         long mask = 0;
         for (int i = 0; i < quest.tasks().size() && i < Long.SIZE; i++)
@@ -214,25 +240,29 @@ final class QuestTransitions {
         }
         data.quests.remove(questId);
         data.received.remove(questId);
-        data.handed.remove(questId);
+        data.handed.remove(questId);     // an admin reset forgets what the quest handed over: it comes again
         prog.setDirty();
         StateHooks.changed(server, owner);
         NeoForge.EVENT_BUS.post(new QuestProgressClearedEvent(server, owner, questId));
         return true;
     }
 
+    /** {@code completer}: null when the owner is not there to take the rewards (no {@link QuestCompletedEvent}). */
     static CompleteResult complete(MinecraftServer server, UUID owner, @Nullable ServerPlayer completer, Quest quest) {
         QuestProgress prog = QuestProgress.get(server);
         OwnerData data = prog.ownerOrCreate(owner);
         QuestState state = data.quests.get(quest.id());
         if (state != null && state.isCompleted())
             return CompleteResult.ALREADY_COMPLETED;
+        // a quest done one at a time, finished, is closed for the others too (its repeat counts for everybody)
         Map<ServerPlayer, Boolean> othersSaw = quest.oneAtATime() ? othersSaw(server, owner, quest) : Map.of();
         List<Quest> dependents = Quests.book().dependents(quest.id());
         Map<String, OfferEvents.Offer> offeredBefore = OfferEvents.offers(server, prog, owner, dependents);
+        // finishing a quest frees its giver to show the next one of its kind
         String giver = Givers.offeredBy(quest).orElse(null);
         Map<String, OfferEvents.Offer> giverBefore = giver == null ? Map.of()
                 : OfferEvents.offers(GiverOffers.offered(server, prog, owner, completer, giver), owner);
+        // a quest of the town that waits for this one may open for the other players too (the town's progress counts)
         List<Quest> togetherDependents = dependents.stream().filter(Quest::townQuest).toList();
         Map<UUID, Map<String, OfferEvents.Offer>> othersBefore = new HashMap<>();
         if (!togetherDependents.isEmpty())
@@ -249,6 +279,7 @@ final class QuestTransitions {
         state.setCompleted(clock.gameTime(server), clock.day(server));
         state.setClaimed(false);
         prog.setDirty();
+        // the goals of the chapter may all be settled now: the next chapter opens, with its quests and givers
         int chapterBefore = StoryProgress.reached(prog, owner);
         List<Event> chapters = StoryProgress.afterChange(server, prog, owner, quest, true);
         int chapterAfter = StoryProgress.reached(prog, owner);
@@ -263,12 +294,13 @@ final class QuestTransitions {
         if (completer != null)
             NeoForge.EVENT_BUS.post(new QuestCompletedEvent(completer, quest, owner));
         StoryProgress.post(chapters);
+        // quests of the chapter opened were closed by the gate before: they count as not offered then
         Map<String, OfferEvents.Offer> offeredAfter = OfferEvents.offers(server, prog, owner, candidates);
         OfferEvents.postNewlyOffered(server, prog, offeredAfter, offeredBefore);
         if (giver != null) {
             Map<String, OfferEvents.Offer> giverAfter =
                     new LinkedHashMap<>(OfferEvents.offers(GiverOffers.offered(server, prog, owner, completer, giver), owner));
-            giverAfter.keySet().removeAll(offeredAfter.keySet());
+            giverAfter.keySet().removeAll(offeredAfter.keySet());   // already announced with the quests it opened
             OfferEvents.postNewlyOffered(giverAfter, giverBefore);
         }
         othersBefore.forEach((other, before) -> {

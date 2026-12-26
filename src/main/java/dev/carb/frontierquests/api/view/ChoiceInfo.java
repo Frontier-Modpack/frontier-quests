@@ -9,6 +9,12 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.ItemStack;
 
+/**
+ * On the page of a quest that is one answer of a choice ({@link dev.carb.frontierquests.api.quest.QuestChoice}): the
+ * choice it belongs to (its id, texts and icon, the same on each of its quests) and this quest's answer ({@code label},
+ * translated under {@code labelKey}). The English is in the record and the client looks for a translation, as for
+ * {@link QuestInfo}. {@link OfferChoices} groups the pages of a choice into one offer.
+ */
 public record ChoiceInfo(String id, String keyBase, String title, String subtitle, String description, ItemStack icon,
                          String labelKey, String label) {
     public static final StreamCodec<RegistryFriendlyByteBuf, ChoiceInfo> CODEC = StreamCodec.of(
@@ -39,6 +45,7 @@ public record ChoiceInfo(String id, String keyBase, String title, String subtitl
         return Markup.parse(Texts.translate(QuestText.field(keyBase, QuestText.FIELD_DESCRIPTION), description), ctx);
     }
 
+    /** The answer that takes this quest. */
     public Component labelText(Markup.Context ctx) {
         return Markup.parse(Texts.translate(labelKey, label), ctx);
     }

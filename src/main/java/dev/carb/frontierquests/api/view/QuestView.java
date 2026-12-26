@@ -6,6 +6,11 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import dev.carb.frontierquests.view.QuestViews;
 
+/**
+ * The page of one quest for one player: {@link QuestInfo} (the same for everybody) and {@link QuestDyn} (the
+ * player's status and progress). Built by {@link QuestViews}; another mod can send it in its own NPC window's
+ * packets with {@link #CODEC} / {@link #LIST_CODEC}, and the client draws it as the journal does.
+ */
 public record QuestView(QuestInfo info, QuestDyn dyn) {
     public static final StreamCodec<RegistryFriendlyByteBuf, QuestView> CODEC = StreamCodec.composite(
             QuestInfo.CODEC, QuestView::info,

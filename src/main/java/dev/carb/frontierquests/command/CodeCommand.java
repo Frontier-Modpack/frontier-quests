@@ -16,6 +16,10 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.server.level.ServerPlayer;
 
+/**
+ * {@code /fq code [player]}: the progress code (see {@link ProgressCode}). It is the one {@code /fq} command open to
+ * everybody, for the caller's own code; the code of another player is for the admins.
+ */
 final class CodeCommand {
     private CodeCommand() {}
 
@@ -27,6 +31,7 @@ final class CodeCommand {
                         .executes(ctx -> code(ctx, EntityArgument.getPlayer(ctx, "player"))));
     }
 
+    /** The progress code of a player, as a line to click and copy; the console, which cannot click, gets the code itself. */
     private static int code(CommandContext<CommandSourceStack> ctx, ServerPlayer player) {
         CommandSourceStack src = ctx.getSource();
         String code = ProgressCode.of(player, QuestStates.WORLD_CLOCK.day(src.getServer()));
