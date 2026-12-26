@@ -14,14 +14,20 @@ import java.util.Optional;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 
+/**
+ * What the journal does for the givers who have no NPC ({@link JournalGivers}): which pages are offers to accept, which
+ * can be handed in, and whether handing in would do anything now. Only for the buttons: the server decides again.
+ */
 final class JournalPages {
     private JournalPages() {}
 
+    /** An offer the journal can accept. */
     static boolean isOffer(QuestView view) {
         return view.dyn().status() == QuestStatus.OFFERED && !view.info().teaser()
                 && view.info().giver().filter(ClientJournal.journalGivers()::has).isPresent();
     }
 
+    /** The journal's quests with the answers of an open choice as one page, the choice's, in place of the first of them. */
     static List<QuestView> withChoices(List<QuestView> quests) {
         List<OfferChoices.Group> groups = OfferChoices.groups(quests);
         if (groups.isEmpty())
@@ -38,10 +44,12 @@ final class JournalPages {
         return out;
     }
 
+    /** The open choice with this id, if the journal offers one. */
     static Optional<OfferChoices.Group> choice(String id) {
         return OfferChoices.groups(ClientJournal.quests()).stream().filter(group -> group.id().equals(id)).findFirst();
     }
 
+    /** Whether the quest is closed on the journal, or has something to hand to one of its givers. */
     static boolean handedInHere(QuestView view) {
         if (view.dyn().status() != QuestStatus.ACTIVE || view.info().teaser())
             return false;
@@ -51,10 +59,12 @@ final class JournalPages {
         return view.info().tasks().stream().anyMatch(task -> takenHere(task, givers));
     }
 
+    /** Whether something of it is handed over; without, the button only completes the quest. */
     static boolean hasDelivery(QuestView view) {
         return view.info().tasks().stream().anyMatch(task -> takenHere(task, ClientJournal.journalGivers()));
     }
 
+    /** Whether handing in would do something now: only that is left, or the player carries something still asked for. */
     static boolean canHandIn(QuestView view) {
         var page = ClientJournal.album().page(view.id());
         if (page != null)
@@ -62,6 +72,7 @@ final class JournalPages {
         return isReady(view) || carriesSomething(view);
     }
 
+    /** Every task is done: the button closes the quest, whether or not something was handed over. */
     static boolean isReady(QuestView view) {
         return ClientJournal.journalGivers().ready().contains(view.id());
     }
@@ -77,7 +88,7 @@ final class JournalPages {
                 continue;
             if (takenHere(task, givers) && carriedFor(task) > (task.mode() == TaskInfo.DeliverMode.SHOWN ? done : 0))
                 return true;
-            if (info.sequence())
+            if (info.sequence())    // the ones after it wait for their turn
                 return false;
         }
         return false;
@@ -87,6 +98,7 @@ final class JournalPages {
         return task.kind() == TaskInfo.Kind.DELIVER && (givers.has(task.npc()) || givers.has(task.orNpc()));
     }
 
+    /** What the player carries for the task; a delivery of another mod's kind cannot be told here: the button stays lit. */
     private static long carriedFor(TaskInfo task) {
         var player = Minecraft.getInstance().player;
         return player == null ? 0 : task.match().map(match -> QuestItemSources.count(player, match)).orElse(Long.MAX_VALUE);

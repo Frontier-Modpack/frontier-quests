@@ -17,20 +17,29 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
+/**
+ * "Quest accepted" and "Quest completed": the quest's icon and title in the advancement toast's frame. Every toast has
+ * the same size, one slot of the toast stack high: the
+ * title stays on one line, and a title too long for it scrolls, as in the journal.
+ */
 public final class QuestToast implements Toast {
     private static final ResourceLocation BACKGROUND = ResourceLocation.withDefaultNamespace("toast/advancement");
     private static final long SHOWN_FOR = 5000;
 
+    /** Sprite is 160x32: 8 columns of frame left and right, a flat fill in between that tiles to any width. */
     private static final int SPRITE_W = 160;
     private static final int SPRITE_H = 32;
     private static final int EDGE = 8;
+    /** Wider than vanilla's 160, so most titles fit; the height is one slot of the toast stack. */
     private static final int WIDTH = 200;
     private static final int HEIGHT = 32;
+    /** Icon at x 8 (16 px), text from x 30 to 6 px before the right edge; header and title rows as vanilla's. */
     private static final int ICON_X = 8;
     private static final int TEXT_X = 30;
     private static final int TEXT_W = WIDTH - TEXT_X - 6;
     private static final int HEADER_Y = 7;
     private static final int TITLE_Y = 18;
+    /** The title scrolls after this pause, at this pace, then waits at its end. */
     private static final long SCROLL_PAUSE = 1200;
     private static final int SCROLL_PX_PER_S = 30;
 
@@ -72,6 +81,7 @@ public final class QuestToast implements Toast {
                 toast.kind() == JournalPackets.ToastKind.COMPLETED ? SoundEvents.UI_TOAST_CHALLENGE_COMPLETE : SoundEvents.BOOK_PAGE_TURN, 1f, 1f));
     }
 
+    /** "New quest" / "New quests": the giver's face (or the quest's icon) and the first title. */
     public static void showOffered(JournalPackets.OfferedToast toast) {
         Minecraft mc = Minecraft.getInstance();
         mc.getToasts().addToast(new Offered(toast));
@@ -156,6 +166,7 @@ public final class QuestToast implements Toast {
         return time >= SHOWN_FOR * toasts.getNotificationDisplayTimeMultiplier() ? Visibility.HIDE : Visibility.SHOW;
     }
 
+    /** Vanilla frame: left and right columns of the sprite, its flat middle repeated across. */
     private static void drawFrame(GuiGraphics graphics) {
         graphics.blitSprite(BACKGROUND, SPRITE_W, SPRITE_H, 0, 0, 0, 0, EDGE, HEIGHT);
         int fill = SPRITE_W - 2 * EDGE;
@@ -164,6 +175,10 @@ public final class QuestToast implements Toast {
         graphics.blitSprite(BACKGROUND, SPRITE_W, SPRITE_H, SPRITE_W - EDGE, 0, WIDTH - EDGE, 0, EDGE, HEIGHT);
     }
 
+    /**
+     * The title on its one line; a longer one waits, slides to its end, waits and starts again, inside the text room.
+     * The scissor takes screen coordinates, so the toast's place on screen is read from the pose.
+     */
     private static void drawTitle(GuiGraphics graphics, Font font, FormattedCharSequence title, int width, long time, int color) {
         int overflow = width - TEXT_W;
         if (overflow <= 0) {
@@ -180,6 +195,7 @@ public final class QuestToast implements Toast {
         graphics.disableScissor();
     }
 
+    /** Cuts {@code s} to {@code maxWidth} px, ending in "..." when it does not fit. */
     static String ellipsize(Font font, String s, int maxWidth) {
         if (font.width(s) <= maxWidth)
             return s;

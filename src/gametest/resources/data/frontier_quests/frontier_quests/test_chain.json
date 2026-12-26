@@ -1,0 +1,21 @@
+{
+  "line": "test_chain",
+  "title": "Test Chain",
+  "giver": "test_ch_npc",
+  "quests": [
+    { "id": "test_chain/hands_on", "title": "Hands On", "giver": "test_ch_npc",
+      "tasks": [ { "type": "checkmark" } ],
+      "rewards": [ { "type": "quest", "id": "test_chain/next" } ] },
+    { "id": "test_chain/next", "title": "Next", "giver": "test_ch_npc",
+      "on_accept": [ { "type": "item", "item": "minecraft:diamond", "count": 2 } ],
+      "tasks": [ { "type": "trigger", "id": "test_ch:never" } ] },
+    { "id": "test_chain/finished", "title": "Finished", "giver": "test_ch_npc",
+      "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_chain/hands_over_done", "title": "Hands Over Done", "giver": "test_ch_npc",
+      "tasks": [ { "type": "checkmark" } ],
+      "rewards": [ { "type": "quest", "id": "test_chain/finished" } ] },
+    { "id": "test_chain/hands_over_active", "title": "Hands Over Active", "giver": "test_ch_npc",
+      "tasks": [ { "type": "checkmark" } ],
+      "rewards": [ { "type": "quest", "id": "test_chain/next" } ] }
+  ]
+}

@@ -27,9 +27,29 @@ import dev.carb.frontierquests.api.view.TradesView;
 import dev.carb.frontierquests.api.view.AlbumView;
 import dev.carb.frontierquests.api.view.HappeningsView;
 
+/**
+ * What a player's journal shows, in quest book order:
+ * <ul>
+ *   <li>the quests they have ACTIVE, and those they COMPLETED (a repeatable carries the wait until it is offered again);</li>
+ *   <li>a greyed <em>preview</em> (title only) of each quest with {@code preview: true} that is not theirs yet, if
+ *       its giver is one they know (they have an active or completed quest of that giver);</li>
+ *   <li>the album: every piece not yet theirs of a collection they opened ({@link QuestBook#albums}), greyed with its
+ *       subtitle; where to look for it is the page's hint ({@link AlbumView.Page#hints}).</li>
+ * </ul>
+ * No offer of an NPC is here: the OFFERED quests live in the NPC window, where the player reads and takes them. Only
+ * a giver with no NPC
+ * ({@link GiverInfo#inJournal}) has its offers here, those in front and never the ones waiting: the journal is its window
+ * ({@code journalGivers}). {@code pins} are the pinned quests that are
+ * still active: the missions of the story first (the main ones without a story file), each group in the order it was
+ * pinned. {@code story}: the story part ({@link StoryViews}), {@link StoryView#NONE} without a story file.
+ * {@code trades}: the trades met, each with its next step ({@link TradesViews}).
+ * {@code happenings}: the events of the town and what the player came upon ({@link HappeningsViews}).
+ * {@code album}: the pages of the Album the player opened ({@link AlbumView}), the collections out of the quest book.
+ */
 public record JournalView(List<QuestView> quests, List<String> pins, Map<String, Component> givers,
                           Map<String, ResourceLocation> skins, StoryView story, AlbumView album, TradesView trades, HappeningsView happenings,
                           JournalGivers journalGivers) {
+
     public static JournalView of(ServerPlayer player) {
         QuestProgress progress = QuestProgress.get(player.server);
         List<String> stored = progress.pins(player.getUUID());
@@ -44,6 +64,7 @@ public record JournalView(List<QuestView> quests, List<String> pins, Map<String,
             QuestState state = progress.state(player.getUUID(), quest.id());
             QuestStatus status = QuestStates.status(player, progress, quest);
             raw.put(quest, status);
+            // a repeatable that can be done again reads OFFERED, but it is in the journal as a completed quest
             if (status == QuestStatus.OFFERED && state != null && state.isCompleted() && !offers.contains(quest.id()))
                 status = QuestStatus.COMPLETED;
             statuses[i] = status;
@@ -57,7 +78,7 @@ public record JournalView(List<QuestView> quests, List<String> pins, Map<String,
         for (int i = 0; i < all.size(); i++) {
             Quest quest = all.get(i);
             QuestStatus status = statuses[i];
-            if (quest.hidden())
+            if (quest.hidden())          // an inner step: never in the journal
                 continue;
             if (status == QuestStatus.ACTIVE && JournalCounter.ready(player, quest))
                 ready.add(quest.id());
@@ -75,6 +96,7 @@ public record JournalView(List<QuestView> quests, List<String> pins, Map<String,
                         if (!had(status) && status != QuestStatus.OFFERED && teased.add(piece.id()))
                             out.add(new QuestView(QuestViews.info(piece, true), QuestViews.dyn(player, piece, status, List.of())));
                     }
+        // main quests first on the HUD, the missions with a story file; each group in the order it was pinned
         for (boolean main : new boolean[]{true, false})
             for (String id : stored)
                 for (QuestView view : out)
@@ -95,6 +117,7 @@ public record JournalView(List<QuestView> quests, List<String> pins, Map<String,
                 new JournalGivers(journalGivers, List.copyOf(ready)));
     }
 
+    /** What the givers of the journal have in front for the player: the only offers a journal shows. */
     private static Set<String> journalOffers(ServerPlayer player, QuestBook book) {
         Set<String> out = new HashSet<>();
         for (String giver : book.givers())
@@ -105,6 +128,10 @@ public record JournalView(List<QuestView> quests, List<String> pins, Map<String,
         return out;
     }
 
+    /**
+     * The Album: the pages opened, in book order, each with its pieces, its giver,
+     * whether it is full and waits to be shown, and whether it was shown.
+     */
     private static AlbumView album(ServerPlayer player, QuestBook book, Map<Quest, QuestStatus> raw) {
         List<AlbumView.Page> pages = new ArrayList<>();
         for (QuestBook.Album album : book.albums()) {
@@ -113,8 +140,10 @@ public record JournalView(List<QuestView> quests, List<String> pins, Map<String,
             Quest page = album.collector();
             QuestStatus status = raw.get(page);
             boolean full = status == QuestStatus.ACTIVE && QuestStates.areTasksDone(player.server, player.getUUID(), page);
+            // the curiosity of a piece travels only once it is on the shelf: nothing of a missing piece reaches the client
             List<String> facts = album.pieces().stream()
                     .map(piece -> raw.get(piece) == QuestStatus.COMPLETED ? piece.fact() : "").toList();
+            // where to look travels only for a piece still missing: it says no more than its keeper would
             List<String> hints = album.pieces().stream()
                     .map(piece -> had(raw.get(piece)) ? "" : piece.hint()).toList();
             pages.add(new AlbumView.Page(page.id(), page.giver().orElse(""),
@@ -125,10 +154,15 @@ public record JournalView(List<QuestView> quests, List<String> pins, Map<String,
         return pages.isEmpty() ? AlbumView.NONE : new AlbumView(pages);
     }
 
+    /** The player has this quest, under way or done. */
     private static boolean had(QuestStatus status) {
         return status == QuestStatus.ACTIVE || status == QuestStatus.COMPLETED;
     }
 
+    /**
+     * A page is open in the Album once the player has its collector: nobody offers it,
+     * it opens with the first piece found ({@code runtime/Albums}).
+     */
     private static boolean opened(QuestBook.Album album, Map<Quest, QuestStatus> raw) {
         return had(raw.get(album.collector()));
     }

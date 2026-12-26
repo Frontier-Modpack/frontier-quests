@@ -30,6 +30,14 @@ import net.minecraft.util.FormattedCharSequence;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
+/**
+ * The Quest Journal. Left: the collapsible quest tree ({@link JournalTree}), with a search box and the pinned counter
+ * in the title bar. Right: the selected quest ({@link QuestPagePane}) with the Abandon and checkmark buttons under it;
+ * Pin and Share are icons at the right of the title bar. The screen keeps the layout, the selection and the buttons;
+ * what is remembered between openings lives in {@link JournalMemory}. Everything is drawn from {@link ClientJournal};
+ * the screen rebuilds itself when that changes. The layout follows the window: the tree and the page scroll, nothing
+ * is drawn outside the box. While a note of another mod is set {@code only} ({@link HudNotes#only}) the quests tab shows that note alone, as the Journal on the screen does.
+ */
 @org.jetbrains.annotations.ApiStatus.Internal
 public class JournalScreen extends JournalPageScreen {
     private static final int SEARCH_ROW = 16;
@@ -38,10 +46,12 @@ public class JournalScreen extends JournalPageScreen {
     private static final ResourceLocation SHARE_ICON = ResourceLocation.fromNamespaceAndPath("frontier_quests", "journal/share");
 
     private @Nullable String selectedQuest;
+    /** The selected quest's giver or the completed section opens at the next rebuild. */
     private boolean revealSelected = true;
     private int seenVersion = -1;
     private int ticks;
     private @Nullable String actionsQuest;
+    /** The note shown instead of the quests (a fine to pay), or null. */
     private HudNotes.@Nullable Note blocking;
 
     private int boxX, boxY, boxW, boxH, sepB, pageX;
@@ -53,23 +63,28 @@ public class JournalScreen extends JournalPageScreen {
     private long lastClickTime;
     private Button abandonButton;
     private Button checkmarkButton;
+    /** Accept and Deliver, only for the quests of a giver with no NPC ({@link JournalPages}). */
     private Button acceptButton;
     private Button deliverButton;
     private IconButton shareButton;
     private EditBox searchBox;
     private @Nullable QuestView sharedView;
+    /** The Collections tab: the collections only, as shelves; no pins, no search of quests. */
     private final boolean album;
     private final JournalTree model;
+    /** The Album was asked for a page or a piece: its shelf comes into view once, when the screen is laid out. */
     private boolean scrollToShelf;
 
+    /** Forgets the remembered quest and what is open, so another world does not inherit them. */
     public static void forgetMemory() {
         JournalMemory.forget();
     }
 
+    /** Keeps the quest and the scrolling in the statics, and saves them to the file when the journal closes. */
     private void rememberPosition(boolean save) {
         if (sharedView != null || selectedQuest == null || tree == null)
             return;
-        if (album) {
+        if (album) {        // the Album keeps only the page last read; the scroll is the quests tab's
             JournalMemory.lastAlbumQuest = selectedQuest;
             if (save)
                 JournalMemory.save();
@@ -82,34 +97,42 @@ public class JournalScreen extends JournalPageScreen {
             JournalMemory.save();
     }
 
+    /** The personal journal; without a quest asked for it falls open on the quest, the sections and the scroll last left. */
     public JournalScreen(@Nullable String questId) {
-        this(questId, questId != null && inAlbum(questId));
+        this(questId, questId != null && inAlbum(questId));     // a link to a piece or a page opens the Album
     }
 
+    /** The journal on its quests tab, or on the Album tab ({@code album}). */
     public JournalScreen(@Nullable String questId, boolean album) {
         super(Component.translatable(album ? "frontier_quests.gui.album" : "frontier_quests.gui.journal"));
         this.album = album;
         this.model = new JournalTree(() -> selectedQuest, this::select, this::goTo, album);
         this.scrollToShelf = album && questId != null;
         JournalMemory.restore();
-        JournalMemory.completedOpen = false;
+        JournalMemory.completedOpen = false;   // the completed quests always open folded
+        // without a quest the journal reopens on the last one, unless it is done (it would unfold the completed
+        // quests again); if it is gone, the usual first quest is chosen
         String last = album ? JournalMemory.lastAlbumQuest : JournalMemory.lastQuest;
         QuestView lastView = last == null || album ? null : ClientJournal.quest(last);
         if (lastView != null && JournalTree.isDone(lastView))
             last = null;
         this.selectedQuest = questId != null ? questId : last;
+        // the days of the events move on without a word from the server: it looks again now, and sends only what changed
         PacketDistributor.sendToServer(new JournalPackets.Action(JournalPackets.ActionKind.REFRESH, ""));
     }
 
+    /** A collection quest the journal has: it is read in the Album tab. */
     private static boolean inAlbum(String questId) {
         QuestView view = ClientJournal.quest(questId);
         return view != null && view.info().collection();
     }
 
+    /** Opens the journal, on a quest if given and in the journal. */
     public static void open(@Nullable String questId) {
         Minecraft.getInstance().setScreen(new JournalScreen(questId));
     }
 
+    /** A shared snapshot stays separate from the recipient's own progress and actions. */
     private JournalScreen(QuestView view, Component sender) {
         super(Component.translatable("frontier_quests.gui.shared_journal", sender));
         this.album = false;
@@ -137,7 +160,7 @@ public class JournalScreen extends JournalPageScreen {
 
     @Override
     protected void initPage() {
-        rememberPosition(false);
+        rememberPosition(false);   // a resize rebuilds the widgets: the scroll is put back at the end
         blocking = sharedView == null ? HudNotes.only().orElse(null) : null;
         boxW = Math.min(width - 12, 720);
         boxH = Math.min(height - 12, 420);
@@ -148,9 +171,10 @@ public class JournalScreen extends JournalPageScreen {
             for (Button tab : JournalTabs.buttons(album ? JournalTabs.ALBUM_ID : JournalTabs.QUESTS_ID, boxX + 4, boxY + BAR + 1, boxW - 8))
                 addRenderableWidget(tab);
         int bottom = boxY + boxH - 5;
-        int leftW = Math.max(80, boxW * (album ? 42 : 32) / 100);
+        int leftW = Math.max(80, boxW * (album ? 42 : 32) / 100);   // the Collections tab: room for the shelves
         int rightW = boxW - 8 - leftW - GAP;
         if (rightW < 80) {
+            // a very small window: the tree and the page share what there is
             int room = boxW - 8 - GAP;
             leftW = room * 35 / 100;
             rightW = room - leftW;
@@ -162,6 +186,7 @@ public class JournalScreen extends JournalPageScreen {
         sepB = rightX - 2;
         tree = new ScrollList(leftX, top, leftW, h);
         model.attach(font, tree);
+        // the search sits in the title bar, between the title and the pinned counter
         String pinsText = Component.translatable("frontier_quests.gui.pinned", ClientJournal.pins().size(), QuestProgress.MAX_PINS).getString();
         int barRight = boxX + boxW - 3 - ICON_BUTTON - 2 - ICON_BUTTON - 2 - 5 - font.width(pinsText) - 8;
         int searchX = boxX + 6 + font.width(title.getString()) + 10;
@@ -177,6 +202,7 @@ public class JournalScreen extends JournalPageScreen {
         page.setOnCheckmark(task -> checkmark());
         page.setSnapshot(sharedView != null);
 
+        // Pin and Share: small icons at the right of the title bar, so the page keeps its height
         int iconY = boxY + (BAR - 1 - ICON_BUTTON) / 2;
         shareButton = addRenderableWidget(new IconButton(boxX + boxW - 3 - ICON_BUTTON, iconY, ICON_BUTTON, SHARE_ICON,
                 Component.translatable("frontier_quests.gui.share"),
@@ -194,6 +220,7 @@ public class JournalScreen extends JournalPageScreen {
                 b -> send(JournalPackets.ActionKind.DELIVER, selectedQuest)).bounds(rightX, bottom - 20, rightW, 20).build());
         actionsQuest = null;
         rebuildAll(true);
+        // the scroll belongs to the remembered quest; any other quest (a link, a new one) shows from the top
         if (sharedView == null && !album && selectedQuest != null && selectedQuest.equals(JournalMemory.lastQuest)) {
             tree.setScroll(JournalMemory.treeScroll);
             page.list().setScroll(JournalMemory.pageScroll);
@@ -214,7 +241,7 @@ public class JournalScreen extends JournalPageScreen {
     public void tick() {
         ticks++;
         if (sharedView == null && !Objects.equals(blocking, HudNotes.only().orElse(null))) {
-            rebuildWidgets();
+            rebuildWidgets();       // the fine was set or paid while the journal was open
             return;
         }
         if (seenVersion != ClientJournal.version())
@@ -222,12 +249,15 @@ public class JournalScreen extends JournalPageScreen {
         else if (ticks % 10 == 0 && selectedQuest != null) {
             QuestView view = view(selectedQuest);
             if (view != null && ticks % 20 == 0 && view.dyn().repeatWait() > 0)
-                page.show(view);
+                page.show(view); // the countdown
             if (view != null && deliverButton.visible)
-                deliverButton.active = JournalPages.canHandIn(view);
+                deliverButton.active = JournalPages.canHandIn(view);    // what the player carries may have changed
         }
     }
 
+    // --- content ---
+
+    /** A quest row was clicked in the tree. */
     private void select(String questId) {
         long now = System.currentTimeMillis();
         boolean doubleClick = questId.equals(lastClickQuest) && now - lastClickTime <= DOUBLE_CLICK_MS;
@@ -240,11 +270,12 @@ public class JournalScreen extends JournalPageScreen {
             doublePin(questId);
     }
 
+    /** A double click on an active quest pins it, another one unpins it; a different sound for each, no message. */
     private void doublePin(String questId) {
         QuestView view = view(questId);
         if (view == null || view.info().teaser() || view.dyn().status() != QuestStatus.ACTIVE)
             return;
-        if (view.info().fixed() || view.info().collection())
+        if (view.info().fixed() || view.info().collection())   // the Album is never on the HUD
             return;
         boolean pinned = ClientJournal.isPinned(questId);
         if (!pinned && ClientJournal.pins().size() >= QuestProgress.MAX_PINS)
@@ -257,6 +288,7 @@ public class JournalScreen extends JournalPageScreen {
     private void rebuildAll(boolean resetScroll) {
         seenVersion = ClientJournal.version();
         boolean selectedWasCompleted = model.wasCompleted(selectedQuest);
+        // an answer of an open choice is read on the page of the choice
         if (sharedView == null && selectedQuest != null)
             selectedQuest = OfferChoices.of(ClientJournal.quests(), selectedQuest).map(OfferChoices.Group::id).orElse(selectedQuest);
         model.load(sharedView == null ? JournalPages.withChoices(ClientJournal.quests()) : List.of(sharedView),
@@ -265,6 +297,7 @@ public class JournalScreen extends JournalPageScreen {
                 sharedView == null ? ClientJournal.trades() : dev.carb.frontierquests.api.view.TradesView.NONE,
                 sharedView == null ? ClientJournal.happenings() : dev.carb.frontierquests.api.view.HappeningsView.NONE);
 
+        // each tab reads its own: the quests tab never selects a collection, the Album nothing else
         if (selectedQuest == null || view(selectedQuest) == null
                 || sharedView == null && view(selectedQuest).info().collection() != album)
             selectedQuest = model.defaultQuest();
@@ -285,7 +318,7 @@ public class JournalScreen extends JournalPageScreen {
                 && (view.dyn().status() == QuestStatus.ACTIVE || view.dyn().status() == QuestStatus.COMPLETED);
         boolean buttons = received && view.dyn().status() == QuestStatus.ACTIVE;
         shareButton.visible = received && !album;
-        pinButton.visible = buttons && !view.info().fixed() && !album;
+        pinButton.visible = buttons && !view.info().fixed() && !album;      // a fixed quest stays pinned; the Album never
         abandonButton.visible = buttons && view.info().abandonable(view.dyn());
         int checkmark = buttons ? checkmarkTask(view) : -1;
         checkmarkButton.visible = checkmark >= 0;
@@ -306,9 +339,10 @@ public class JournalScreen extends JournalPageScreen {
                     ? Component.translatable("frontier_quests.gui.pin_full", QuestProgress.MAX_PINS)
                     : Component.translatable(pinned ? "frontier_quests.gui.unpin.tooltip" : "frontier_quests.gui.pin.tooltip")));
         }
-        if (blocking != null)
+        if (blocking != null)       // a fine to pay: none of the quest buttons
             shareButton.visible = pinButton.visible = abandonButton.visible = checkmarkButton.visible
                     = acceptButton.visible = deliverButton.visible = false;
+        // the buttons that are there share the row under the page, Abandon last; no row when none is
         ScrollList list = page.list();
         int x = pageX;
         List<Button> row = Stream.of(acceptButton, deliverButton, checkmarkButton, abandonButton).filter(b -> b.visible).toList();
@@ -342,6 +376,7 @@ public class JournalScreen extends JournalPageScreen {
             journal.page.setActions(packet.actions());
     }
 
+    /** A quest link or an opened quest: select it if the journal has it. */
     private void goTo(String questId) {
         if (sharedView != null) {
             if (ClientJournal.quest(questId) != null)
@@ -351,7 +386,7 @@ public class JournalScreen extends JournalPageScreen {
         QuestView view = view(questId);
         if (view == null || view.info().teaser())
             return;
-        if (view.info().collection() != album) {
+        if (view.info().collection() != album) {     // a link from a quest to a piece of the Album, or back: the other tab
             Minecraft.getInstance().setScreen(new JournalScreen(questId, view.info().collection()));
             return;
         }
@@ -360,11 +395,14 @@ public class JournalScreen extends JournalPageScreen {
         rebuildAll(true);
     }
 
+    // --- buttons ---
+
     private static void send(JournalPackets.ActionKind kind, @Nullable String questId) {
         if (questId != null)
             PacketDistributor.sendToServer(new JournalPackets.Action(kind, questId));
     }
 
+    /** An answer of a choice: accepting it is choosing it; its page takes the place of the choice's. */
     private void chooseAnswer(String questId) {
         send(JournalPackets.ActionKind.ACCEPT, questId);
         selectedQuest = questId;
@@ -402,10 +440,12 @@ public class JournalScreen extends JournalPageScreen {
                 Component.translatable("frontier_quests.gui.abandon.message", title)));
     }
 
+    // --- input ---
+
     @Override
     protected boolean pageMouseClicked(double mx, double my, int button) {
         if (blocking != null)
-            return super.pageMouseClicked(mx, my, button);
+            return super.pageMouseClicked(mx, my, button);  // only the tabs
         if (sharedView == null && !album && button == 0 && overPins(mx, my)) {
             JournalMemory.pinnedOnly = !JournalMemory.pinnedOnly;
             minecraft.getSoundManager().play(SimpleSoundInstance.forUI(
@@ -438,6 +478,10 @@ public class JournalScreen extends JournalPageScreen {
         return super.keyPressed(key, scan, modifiers);
     }
 
+    // --- drawing ---
+
+
+    /** «Pinned 3/5», underlined while only the pinned quests are listed. */
     private Component pinsLabel() {
         Component label = Component.translatable("frontier_quests.gui.pinned", ClientJournal.pins().size(), QuestProgress.MAX_PINS);
         return JournalMemory.pinnedOnly ? label.copy().withStyle(ChatFormatting.UNDERLINE) : label;
@@ -452,6 +496,7 @@ public class JournalScreen extends JournalPageScreen {
         return mx >= x - 2 && mx < x + font.width(pinsLabel()) + 2 && my >= boxY + 3 && my < boxY + 15;
     }
 
+    /** The box and its columns go in the background layer, so the buttons draw on top of them. */
     @Override
     public void renderBackground(GuiGraphics g, int mx, int my, float partialTick) {
         super.renderBackground(g, mx, my, partialTick);
@@ -487,6 +532,7 @@ public class JournalScreen extends JournalPageScreen {
         }
     }
 
+    /** The note in place of the quests: its title in its colour and its lines, in the middle of the box. */
     private void drawBlocking(GuiGraphics g, int top, int bottom) {
         int wrap = Math.max(40, boxW - 40);
         List<FormattedCharSequence> titleLines = font.split(blocking.title().copy().withStyle(ChatFormatting.BOLD), wrap);

@@ -30,6 +30,12 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.Objects;
 import org.jetbrains.annotations.Nullable;
 
+/**
+ * The page of one quest in a scrolling rectangle: icon and title, subtitle, status, description (with the
+ * markup), tasks with their progress, rewards with icons. The journal's right column is one, and Frontier Core's
+ * NPC window can use the same class for its quest pages, so a quest reads the same everywhere. Clicks on an
+ * {@code <item>} open the recipe viewer; a quest link calls {@code onQuest} with the quest id.
+ */
 @org.jetbrains.annotations.ApiStatus.Internal
 public final class QuestPagePane implements dev.carb.frontierquests.api.client.ui.QuestPane {
     private final ScrollList list;
@@ -39,6 +45,7 @@ public final class QuestPagePane implements dev.carb.frontierquests.api.client.u
     private List<JournalActionPackets.Entry> actions = List.of();
     private boolean giverKnown;
     private @Nullable IntConsumer onCheckmark;
+    /** The answers of the choice shown ({@link #showChoice}); empty for a quest. */
     private List<OfferChoices.Group> choice = List.of();
     private @Nullable Consumer<String> onAnswer;
 
@@ -47,14 +54,17 @@ public final class QuestPagePane implements dev.carb.frontierquests.api.client.u
         this.onQuest = onQuest;
     }
 
+    /** Shared pages show a fixed progress snapshot, without the recipient's repeat timer. */
     public void setSnapshot(boolean snapshot) {
         this.snapshot = snapshot;
     }
 
+    /** In the giver's own window the status lines leave the giver out: the NPC is already talking. */
     public void setGiverKnown(boolean giverKnown) {
         this.giverKnown = giverKnown;
     }
 
+    /** Lets the player tick a checkmark task by clicking its box; the callback gets the task index. */
     public void setOnCheckmark(@Nullable IntConsumer onCheckmark) {
         this.onCheckmark = onCheckmark;
     }
@@ -63,9 +73,10 @@ public final class QuestPagePane implements dev.carb.frontierquests.api.client.u
         boolean resized = w != list.width();
         list.setBounds(x, y, w, h);
         if (resized)
-            rebuild(false);
+            rebuild(false); // the text wraps to the width
     }
 
+    /** Shows a quest (or nothing); the scroll goes back to the top only if it is another quest than before. */
     public void show(@Nullable QuestView view) {
         boolean same = view != null && shown != null && shown.id().equals(view.id());
         shown = view;
@@ -74,6 +85,10 @@ public final class QuestPagePane implements dev.carb.frontierquests.api.client.u
         rebuild(!same);
     }
 
+    /**
+     * Shows a choice offered as one: its page, the dilemma, then its answers, each a link that gives
+     * the quest's id to {@code onAnswer} (the giver's window accepts it). The journal shows only those of a giver with no NPC.
+     */
     @Override
     public void showChoice(OfferChoices.Group group, Consumer<String> onAnswer) {
         QuestView view = group.page();
@@ -84,6 +99,7 @@ public final class QuestPagePane implements dev.carb.frontierquests.api.client.u
         rebuild(!same);
     }
 
+    /** Server-supplied actions, displayed only by the personal journal. */
     public void setActions(List<JournalActionPackets.Entry> actions) {
         this.actions = List.copyOf(actions);
         rebuild(false);
@@ -105,6 +121,7 @@ public final class QuestPagePane implements dev.carb.frontierquests.api.client.u
         return list.mouseScrolled(mx, my, delta);
     }
 
+    /** The badge of a shared quest, done all together. */
     private static final ResourceLocation TOGETHER_SPRITE = ResourceLocation.fromNamespaceAndPath("frontier_quests", "journal/together");
 
     private void rebuild(boolean resetScroll) {
@@ -122,14 +139,14 @@ public final class QuestPagePane implements dev.carb.frontierquests.api.client.u
         int inner = w - 8;
 
         MutableComponent title = Component.empty().append(info.titleText(ctx));
-        boolean mission = dyn.mission();
+        boolean mission = dyn.mission();     // a mission of the story; the main field without a story file
         if (mission)
             title = Component.literal("★ ").append(title);
         title.withStyle(mission ? ChatFormatting.GOLD : ChatFormatting.WHITE, ChatFormatting.BOLD);
         rows.add(new TitleRow(font, info.iconOrDefault(), font.split(title, Math.max(20, inner - 22))));
         if (!info.subtitle().isEmpty())
             rows.addAll(Rows.wrap(font, Component.empty().append(info.subtitleText(ctx)).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC), inner, 4, onQuest));
-        if (info.together()) {
+        if (info.together()) { // a shared quest: a word to do it all together, and who is missing
             rows.addAll(Rows.wrapWithSprite(font, TOGETHER_SPRITE, Component.translatable("frontier_quests.gui.together")
                     .withStyle(ChatFormatting.AQUA), inner, 4, onQuest));
             if (!dyn.waiting().isEmpty())
@@ -143,9 +160,9 @@ public final class QuestPagePane implements dev.carb.frontierquests.api.client.u
         rows.addAll(Rows.wrap(font, snapshot && dyn.status() == QuestStatus.COMPLETED
                 ? Component.translatable("frontier_quests.gui.status.completed").withStyle(ChatFormatting.GREEN)
                 : status(info, dyn, giverKnown), inner, 4, onQuest));
-        if (info.collection() && !snapshot && dyn.status() == QuestStatus.COMPLETED)
+        if (info.collection() && !snapshot && dyn.status() == QuestStatus.COMPLETED)   // a piece on the shelf: its keeper's curiosity
             rows.addAll(CollectionShelves.factRows(font, view, w));
-        if (info.collection() && !snapshot && info.teaser())
+        if (info.collection() && !snapshot && info.teaser())   // a piece still missing: where its keeper says to look
             rows.addAll(CollectionShelves.hintRows(font, view, w));
 
         if (info.teaser())
@@ -163,7 +180,7 @@ public final class QuestPagePane implements dev.carb.frontierquests.api.client.u
                 rows.add(Rows.link(font, label, inner, () -> pick.accept(answer.id())));
             }
         }
-        if (!snapshot) {
+        if (!snapshot) { // links other mods add (asked once per layout, not per frame)
             List<QuestPageLinks.Link> links = QuestPageLinks.of(info.id(), dyn.status());
             if (!links.isEmpty())
                 rows.add(Rows.spacer(3));
@@ -189,7 +206,7 @@ public final class QuestPagePane implements dev.carb.frontierquests.api.client.u
             rows.add(Rows.spacer(3));
             rows.add(Rows.header(Component.translatable("frontier_quests.gui.tasks"), Rows.GOLD, null, null));
             int tickable = snapshot || onCheckmark == null ? -1 : info.availableCheckmark(dyn);
-            int shown = info.shownTasks(dyn);
+            int shown = info.shownTasks(dyn);   // a sequence keeps its next tasks for their turn
             for (int i = 0; i < shown; i++) {
                 final int index = i;
                 TaskInfo task = info.tasks().get(i);
@@ -197,20 +214,21 @@ public final class QuestPagePane implements dev.carb.frontierquests.api.client.u
                 boolean done = dyn.status() == QuestStatus.COMPLETED || have >= task.target();
                 String progress = task.showsCount() && dyn.status() == QuestStatus.ACTIVE
                         ? Texts.number(Math.min(have, task.target())) + " / " + Texts.number(task.target()) : null;
+                // the item's icon goes before its name in the text; a title that does not name it gets it in front
                 Component label = info.taskLabel(i, ctx);
                 ItemStack icon = Markup.hasIcon(label) ? ItemStack.EMPTY : task.icon();
                 rows.add(Rows.task(font, done, label, icon, task.iconName().orElse(null), progress, hint(task), w, onQuest, i == tickable ? () -> onCheckmark.accept(index) : null));
                 boolean named = Markup.hasIcon(label);
-                if (!done && !named)
+                if (!done && !named)        // the words do not name the item: its exact name under them
                     task.requiredItem(true).ifPresent(item -> rows.addAll(Rows.wrap(font, counted(item, task.target()), inner, 14, onQuest)));
                 if (info.together() && task.pooled() && !done)
                     rows.addAll(Rows.wrapWithSprite(font, TOGETHER_SPRITE, Component.translatable("frontier_quests.gui.pooled")
                             .withStyle(ChatFormatting.AQUA), inner, 14, onQuest));
                 var answer = dyn.status() == QuestStatus.ACTIVE ? dyn.answer(i) : null;
-                if (answer != null)
+                if (answer != null)     // what was answered when asked: there to read again until the quest is done
                     rows.addAll(Rows.wrap(font, answered(answer, ctx), inner, 14, onQuest));
                 var needs = dyn.status() == QuestStatus.ACTIVE && !done ? dyn.needs(i) : List.<dev.carb.frontierquests.api.view.QuestNeed>of();
-                if (!needs.isEmpty()) {
+                if (!needs.isEmpty()) {     // what the site's crate still asks for, read from afar
                     rows.addAll(Rows.wrap(font, Component.translatable("frontier_quests.gui.site_bring")
                             .withStyle(ChatFormatting.GRAY), inner, 14, onQuest));
                     for (var need : needs)
@@ -236,12 +254,14 @@ public final class QuestPagePane implements dev.carb.frontierquests.api.client.u
         rows.add(Rows.spacer(4));
     }
 
+    /** «Name: “...”» in grey italics; the line's markup (bold, zone links) is read as in chat and the dialogue window. */
     private static Component answered(dev.carb.frontierquests.api.view.QuestAnswer answer, Markup.Context ctx) {
         return Component.empty().append(answer.who().copy().withStyle(style -> style.withColor(Markup.NPC_COLOR))).append(": ")
                 .append(Component.literal("“").append(Markup.parse(answer.line().getString(), ctx)).append("”"))
                 .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC);
     }
 
+    /** «[icon] Oak Planks ×12»: the name in the item's colour (hover shows it, a click its recipes), the count in gold. */
     private static Component needed(dev.carb.frontierquests.api.view.QuestNeed need) {
         ItemStack stack = new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(need.item()));
         return counted(Markup.itemName(stack, 1, true), need.count());
@@ -261,10 +281,11 @@ public final class QuestPagePane implements dev.carb.frontierquests.api.client.u
         };
     }
 
+    /** "Active, given by Alden", "Available again in 12 min"... */
     private static Component status(QuestInfo info, QuestDyn dyn, boolean giverKnown) {
-        if (info.teaser() && info.found() && dyn.status() == QuestStatus.LOCKED)
+        if (info.teaser() && info.found() && dyn.status() == QuestStatus.LOCKED)   // a missing piece of the album
             return Component.translatable("frontier_quests.gui.status.not_found").withStyle(ChatFormatting.DARK_GRAY);
-        if (info.collection() && !info.teaser()) {
+        if (info.collection() && !info.teaser()) {   // the Album: nobody gives a page, it is shown to its keeper
             Component album = albumStatus(info, dyn);
             if (album != null)
                 return album;
@@ -281,11 +302,16 @@ public final class QuestPagePane implements dev.carb.frontierquests.api.client.u
         };
     }
 
+    /**
+     * The status of a page of the Album: "Full: show the album to Alden", "Shown to Alden", "Collected for
+     * Alden", or the same without a name when no NPC keeps it; of a piece found and not yet in its place:
+     * "Found"; null for the rest (a piece in its place).
+     */
     @org.jetbrains.annotations.Nullable
     private static Component albumStatus(QuestInfo info, QuestDyn dyn) {
         var page = ClientJournal.album().page(info.id());
         if (page != null) {
-            if (ClientJournal.isNobody(page.giver()))
+            if (ClientJournal.isNobody(page.giver()))   // nobody to show it to
                 return Component.translatable("frontier_quests.gui.album.status." + (page.full() ? "full" : page.shown() ? "shown" : "open") + ".nobody")
                         .withStyle(page.full() ? ChatFormatting.GOLD : ChatFormatting.GREEN);
             Component keeper = ClientJournal.npc(page.giver());
@@ -299,6 +325,7 @@ public final class QuestPagePane implements dev.carb.frontierquests.api.client.u
                 ? Component.translatable("frontier_quests.gui.album.status.found").withStyle(ChatFormatting.GREEN) : null;
     }
 
+    /** "Active · due tomorrow": the last day of a quest with a deadline, counted on the client's own clock. */
     private static Component withDeadline(QuestDyn dyn, Component status) {
         var level = net.minecraft.client.Minecraft.getInstance().level;
         if (dyn.lastDay() < 0 || level == null)
@@ -323,6 +350,7 @@ public final class QuestPagePane implements dev.carb.frontierquests.api.client.u
         return Component.empty().append(done).append(Component.literal(" ")).append(again.copy().withStyle(ChatFormatting.YELLOW));
     }
 
+    /** Ticks as real time: "45 s", "12 min", "1 h 5 min". */
     public static String duration(long ticks) {
         long seconds = Math.max(1, ticks / 20);
         if (seconds < 60)
@@ -333,6 +361,7 @@ public final class QuestPagePane implements dev.carb.frontierquests.api.client.u
         return (minutes / 60) + " h " + (minutes % 60) + " min";
     }
 
+    /** Icon at the left, the title wrapped beside it. */
     private static final class TitleRow implements ScrollList.Row {
         private final ItemStack icon;
         private final List<FormattedCharSequence> lines;

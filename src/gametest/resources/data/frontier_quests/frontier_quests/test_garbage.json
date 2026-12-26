@@ -1,0 +1,1 @@
+{ "quests": [ { "id": "test_garbage/lost", "title": "Lost", "tasks": [ { "type": "checkmark" } ] } ] }

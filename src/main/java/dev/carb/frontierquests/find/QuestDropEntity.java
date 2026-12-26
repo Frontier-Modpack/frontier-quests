@@ -22,6 +22,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import dev.carb.frontierquests.api.quest.GiveResult;
 
+/** Looks like an item but is not an ItemEntity: walking over it and hoppers cannot collect it. */
 public final class QuestDropEntity extends Entity {
     private static final EntityDataAccessor<String> QUEST = SynchedEntityData.defineId(QuestDropEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Optional<UUID>> OWNER = SynchedEntityData.defineId(QuestDropEntity.class, EntityDataSerializers.OPTIONAL_UUID);

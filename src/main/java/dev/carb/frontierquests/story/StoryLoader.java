@@ -27,6 +27,15 @@ import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 
+/**
+ * Reads the story, {@code data/<ns>/frontier_story/story.json}, on every data reload (registered after the
+ * {@link dev.carb.frontierquests.quest.QuestLoader}). Only a file named {@code story} is the story; other files of the
+ * folder are ignored (the game tests keep theirs there). The chapters are worked out from the quests the first time
+ * the book is asked ({@link QuestBook#story()}), so the order in which the two loaders apply does not matter; the
+ * story's problems are logged once the server has started and after each {@code /reload}, when the quests and the
+ * town changes of the other mods are loaded too. The chapter gate reads it through {@link QuestBook#story()}
+ * ({@link dev.carb.frontierquests.progress.StoryProgress}).
+ */
 public final class StoryLoader extends SimpleJsonResourceReloadListener {
     public static final String DIRECTORY = "frontier_story";
     public static final String FILE = "story";
@@ -39,7 +48,7 @@ public final class StoryLoader extends SimpleJsonResourceReloadListener {
         bus.addListener(AddReloadListenerEvent.class, e -> e.addListener(new StoryLoader()));
         bus.addListener(ServerStartedEvent.class, e -> logReport());
         bus.addListener(OnDatapackSyncEvent.class, e -> {
-            if (e.getPlayer() == null)
+            if (e.getPlayer() == null)   // a /reload, not a player joining
                 logReport();
         });
     }
@@ -64,6 +73,7 @@ public final class StoryLoader extends SimpleJsonResourceReloadListener {
         Stories.set(story, chosen == null ? FrontierQuests.MODID : chosen.getNamespace());
     }
 
+    /** Parses a story file; a file that does not read is reported in {@code issues} and gives {@link Story#EMPTY}. */
     public static Story parse(ResourceLocation id, JsonElement json, List<ValidationIssue> issues) {
         String file = "file " + id.getNamespace() + ":" + DIRECTORY + "/" + id.getPath() + ".json";
         var parsed = Story.CODEC.parse(JsonOps.INSTANCE, json);
@@ -94,6 +104,7 @@ public final class StoryLoader extends SimpleJsonResourceReloadListener {
                 issues.add(ValidationIssue.warn(where, "unknown field '" + key + "' (ignored; a typo?)"));
     }
 
+    /** Logs the chapters and the story's problems, with the givers registered so far. */
     private static void logReport() {
         QuestBook book = Quests.book();
         StoryIndex index = book.story();

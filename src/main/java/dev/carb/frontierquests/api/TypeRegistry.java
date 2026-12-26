@@ -10,6 +10,14 @@ import java.util.function.Function;
 import net.minecraft.ResourceLocationException;
 import net.minecraft.resources.ResourceLocation;
 
+/**
+ * A registry of polymorphic definition types (tasks, rewards, conditions), keyed by id. A plain registry
+ * owned by Frontier Quests instead of a NeoForge one: other mods add their types from their mod constructor
+ * or common setup with no registry event, no ordering between mods, and nothing to sync (the JSON names the
+ * type, and only the server parses it). It is frozen when mod loading is complete.
+ *
+ * @param <T> the type object (a {@code TaskType<?>}, ...)
+ */
 public final class TypeRegistry<T> {
     private final String kind;
     private final String defaultNamespace;
@@ -22,6 +30,7 @@ public final class TypeRegistry<T> {
         this.kind = kind;
         this.defaultNamespace = defaultNamespace;
         this.idOf = idOf;
+        // "item" means "<defaultNamespace>:item"; ids of the default namespace are written short
         Codec<ResourceLocation> idCodec = Codec.STRING.comapFlatMap(s -> {
             try {
                 return DataResult.success(s.indexOf(':') >= 0 ? ResourceLocation.parse(s)
@@ -37,6 +46,7 @@ public final class TypeRegistry<T> {
         }, type -> DataResult.success(idOf.apply(type)));
     }
 
+    /** Adds a type; throws on a duplicate id or after mod loading is complete. */
     public void register(T type) {
         ResourceLocation id = idOf.apply(type);
         if (frozen)
@@ -53,6 +63,7 @@ public final class TypeRegistry<T> {
         return frozen;
     }
 
+    /** The type with this id, or null. */
     public T get(ResourceLocation id) {
         return types.get(id);
     }
@@ -65,6 +76,7 @@ public final class TypeRegistry<T> {
         return types.keySet().stream().sorted().toList();
     }
 
+    /** Reads and writes the type as its id; the codec of a definition dispatches on it. */
     public Codec<T> codec() {
         return codec;
     }

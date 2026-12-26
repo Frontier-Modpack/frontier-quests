@@ -1,0 +1,76 @@
+{
+  "line": "test_farmer",
+  "title": "Test Farmer",
+  "giver": "test_farmer_npc",
+  "quests": [
+    {
+      "id": "test_farmer/seed_hunting",
+      "title": "Seed Hunting",
+      "subtitle": "Every field starts with a pocketful",
+      "description": "Old Tobin wants <item:minecraft:wheat_seeds> from the wild grass.\nBring 100% of them.",
+      "icon": "minecraft:wheat_seeds",
+      "main": true,
+      "deliver": { "consume": true },
+      "tasks": [ { "type": "deliver", "item": "minecraft:wheat_seeds", "count": 8 } ],
+      "rewards": [
+        { "type": "item", "item": "minecraft:copper_ingot", "count": 3 },
+        { "type": "trigger", "id": "frontier:open_fields" }
+      ]
+    },
+    {
+      "id": "test_farmer/break_ground",
+      "title": "Break Ground",
+      "icon": { "id": "minecraft:wooden_hoe" },
+      "requires": ["test_farmer/seed_hunting"],
+      "tasks": [
+        { "type": "item", "item": { "id": "minecraft:paper", "components": { "minecraft:custom_model_data": 7 } }, "count": 2, "title": "Two signed receipts" },
+        { "type": "craft", "item": "#minecraft:planks", "count": 4 }
+      ],
+      "rewards": [
+        { "type": "item", "item": { "id": "minecraft:paper", "components": { "minecraft:custom_model_data": 8 } }, "count": 1 },
+        { "type": "xp", "amount": 30 }
+      ]
+    },
+    {
+      "id": "test_farmer/weeds", "together": true,
+      "title": "Weeds!",
+      "subtitle": "They grow back",
+      "icon": "minecraft:short_grass",
+      "requires": ["test_farmer/seed_hunting", "test_farmer/break_ground"],
+      "requires_mode": "any",
+      "preview": true,
+      "pin": "never",
+      "tasks": [ { "type": "use_block", "block": "#minecraft:crops", "item": "minecraft:shears" } ],
+      "rewards": [ { "type": "xp", "amount": 2, "levels": true } ]
+    },
+    {
+      "id": "test_farmer/daily_chore",
+      "title": "Daily Chore",
+      "tasks": [ { "type": "kill", "entity": "#minecraft:undead", "count": 3, "weapon": "#minecraft:swords" } ],
+      "task_mode": "any",
+      "repeat": { "reset": "daily" },
+      "rewards": [
+        { "type": "loot_table", "table": "minecraft:chests/simple_dungeon" },
+        { "type": "command", "command": "say chore done", "as": "player" }
+      ]
+    },
+    {
+      "id": "test_farmer/lore_note",
+      "title": "A Note on the Door",
+      "giver": null,
+      "main": true,
+      "start": [ { "type": "join" } ],
+      "tasks": [ { "type": "checkmark" } ]
+    },
+    {
+      "id": "test_farmer/market_day",
+      "title": "Market Day",
+
+      "tasks": [
+        { "type": "buy", "shop": "frontier:general", "item": "minecraft:bread", "count": 2 },
+        { "type": "sell", "item": "minecraft:wheat", "count": 16 }
+      ],
+      "rewards": [ { "type": "unlock", "items": ["minecraft:carrot", "#minecraft:flowers"] } ]
+    }
+  ]
+}

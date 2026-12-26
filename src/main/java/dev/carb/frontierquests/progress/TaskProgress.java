@@ -16,12 +16,20 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.common.NeoForge;
 
+/**
+ * The progress of the tasks of ACTIVE quests: reading it, moving it within the rules of the {@code task_mode}, the
+ * shared totals of pooled deliveries mirrored into each player's state, and how long a quest has stood still.
+ * A task that reaches its target hands its {@code gives} item, runs its {@code fires} trigger and posts
+ * {@link QuestTaskCompletedEvent}.
+ */
 final class TaskProgress {
     private TaskProgress() {}
 
+    /** The progress of a task (the shared total for a pooled task); 0 if the quest has no state for this owner. */
     static long progress(MinecraftServer server, UUID owner, Quest quest, int task) {
         QuestState state = QuestProgress.get(server).state(owner, quest.id());
         if (PooledDelivery.is(quest, task)) {
+            // a run whose pool already moved on to the next one reads the totals mirrored into its own state
             PoolState pool = QuestProgress.get(server).pools().get(quest.id());
             if (pool != null && (state == null || state.poolEdition() == pool.edition))
                 return pool.totals.getOrDefault(task, 0L);
@@ -29,6 +37,7 @@ final class TaskProgress {
         return state == null ? 0 : state.progress(task);
     }
 
+    /** See {@link QuestStates#setProgress}. */
     static boolean setProgress(MinecraftServer server, UUID owner, Quest quest, int task, long value) {
         if (task < 0 || task >= quest.tasks().size())
             return false;
@@ -38,6 +47,7 @@ final class TaskProgress {
         if (state == null || !state.isActive())
             return false;
         long clamped = Math.max(0, Math.min(value, quest.tasks().get(task).def().target()));
+        // in a sequence only the current task can go up; any task can go down (items given away)
         if (clamped > state.progress(task) && !taskOpen(state, quest, task))
             return false;
         if (clamped == state.progress(task))
@@ -66,11 +76,16 @@ final class TaskProgress {
         return true;
     }
 
+    /**
+     * What a task does once per run when it is done: hands its {@code gives} item and runs its {@code fires} trigger
+     * (one flag of the state, {@link QuestState#giftGiven}, keeps both from coming twice).
+     */
     private static void handOver(ServerPlayer receiver, Quest quest, Optional<Gives> gives, Optional<ResourceLocation> fires) {
         gives.ifPresent(g -> Rewards.giveTaskItem(receiver, quest, g));
         fires.ifPresent(id -> Rewards.fire(receiver, quest, id));
     }
 
+    /** See {@link QuestStates#syncPool}. */
     static void syncPool(MinecraftServer server, Quest quest, PoolState pool) {
         QuestProgress data = QuestProgress.get(server);
         List<Quest> dependents = Quests.book().dependents(quest.id());
@@ -102,6 +117,7 @@ final class TaskProgress {
         data.setDirty();
     }
 
+    /** See {@link QuestStates#setAnswer}. */
     static boolean setAnswer(MinecraftServer server, UUID owner, Quest quest, int task, QuestState.Answer answer) {
         QuestProgress prog = QuestProgress.get(server);
         QuestState state = prog.state(owner, quest.id());
@@ -112,6 +128,7 @@ final class TaskProgress {
         return true;
     }
 
+    /** Clears the progress of every task of an ACTIVE quest. */
     static boolean resetProgress(MinecraftServer server, UUID owner, Quest quest) {
         QuestProgress prog = QuestProgress.get(server);
         QuestState state = prog.state(owner, quest.id());
@@ -126,6 +143,7 @@ final class TaskProgress {
         return true;
     }
 
+    /** See {@link QuestStates#idleDays}. */
     static long idleDays(MinecraftServer server, UUID owner, Quest quest) {
         QuestProgress prog = QuestProgress.get(server);
         QuestState state = prog.state(owner, quest.id());
@@ -140,11 +158,14 @@ final class TaskProgress {
         return Math.max(0, today - state.movedDay());
     }
 
+    // --- reading the tasks of one state ---
+
     static boolean isTaskDone(MinecraftServer server, UUID owner, Quest quest, int task) {
         QuestState state = QuestProgress.get(server).state(owner, quest.id());
         return state != null && taskDone(state, quest, task);
     }
 
+    /** Whether a task reached its target (a pooled task: the target fixed when it was activated). */
     static boolean taskDone(QuestState state, Quest quest, int task) {
         return state.progress(task) >= (quest.tasks().get(task).pooled()
                 ? state.target(task, quest.tasks().get(task).def().target()) : quest.tasks().get(task).def().target());
@@ -175,6 +196,7 @@ final class TaskProgress {
         return -1;
     }
 
+    /** Whether the tasks are done as the {@code task_mode} asks: all, or any one (a quest with no task is done). */
     static boolean areTasksDone(MinecraftServer server, UUID owner, Quest quest) {
         QuestState state = QuestProgress.get(server).state(owner, quest.id());
         if (quest.tasks().isEmpty())

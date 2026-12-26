@@ -12,7 +12,12 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
+/**
+ * Unlocks items for the player in the shops (until then no shop trades them to them).
+ * <p>JSON fields: "items" (list of item ids or #tags).
+ */
 public record UnlockReward(List<RegistryMatcher<Item>> items) implements RewardDef {
+    /** Names shared by the journal preview and the completion notice. */
     public Component itemNames() {
         MutableComponent names = Component.empty();
         for (var matcher : items) {

@@ -37,6 +37,12 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.commands.Commands;
 
+/**
+ * {@code /fq status|give|accept|complete|abandon|reset <player> <quest>} (admin): inspect and force the state
+ * of one quest of one player. Quest ids contain a '/', so they are quoted in the chat. {@code /fq story [player]} shows
+ * the chapter of the story a player has reached and what its goals still need; {@code /fq story set <player> <chapter>}
+ * (a number or a chapter id) moves him by hand, then up to what his quests reach.
+ */
 final class QuestStateCommands {
     private QuestStateCommands() {}
 
@@ -83,6 +89,7 @@ final class QuestStateCommands {
                         .executes(ctx -> story(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"))));
     }
 
+    /** The most quests listed as still needed by the goals. */
     private static final int MISSING_SHOWN = 12;
 
     private static int story(CommandSourceStack src, ServerPlayer player) {
@@ -188,6 +195,7 @@ final class QuestStateCommands {
         return 1;
     }
 
+    /** The wait before a repeatable quest can be taken again, in minutes (rounded up from ticks). */
     private static void replyRepeatWait(CommandSourceStack src, long waitTicks) {
         if (waitTicks == QuestStates.NEVER)
             reply(src, Component.translatable("frontier_quests.command.repeat.never"));

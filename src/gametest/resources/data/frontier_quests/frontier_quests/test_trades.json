@@ -1,0 +1,32 @@
+{
+  "line": "test_trades",
+  "title": "Test Trades",
+  "quests": [
+    { "id": "test_tr_s/goal0", "title": "TR Goal 0", "giver": "test_tr_s", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_tr_s/goal1", "title": "TR Goal 1", "giver": "test_tr_s", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_tr_s/goal2", "title": "TR Goal 2", "giver": "test_tr_s", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_tr_a/one", "title": "TR A One", "giver": "test_tr_a", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_tr_a/two", "title": "TR A Secret Two", "giver": "test_tr_a", "chapter": "tr_next", "requires": [ "test_tr_a/one" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_tr_a/three", "title": "TR A Secret Three", "giver": "test_tr_a", "chapter": "tr_third", "requires": [ "test_tr_a/two" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_tr_b/job", "title": "TR B Job", "giver": "test_tr_b", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_tr_x/b_job", "title": "TR Other Job", "giver": "test_tr_b", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_tr_c/needs", "title": "TR C Needs", "giver": "test_tr_c", "requires": [ "test_tr_c/before" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_tr_c/before", "title": "TR C Before", "giver": "test_tr_c", "requires": [ "test_tr_x/c_first" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_tr_x/c_first", "title": "TR C First", "giver": "test_tr_d", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_tr_d/late", "title": "TR D Late", "giver": "test_tr_c", "requires": [ "test_tr_x/d_far" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_tr_x/d_far", "title": "TR D Far", "giver": "test_tr_d", "chapter": "tr_third", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_tr_f/held", "title": "TR F Held", "giver": "test_tr_f", "requires": [ "test_tr_x/f_find" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_tr_x/f_find", "title": "TR F Find", "start": [ { "type": "trigger", "id": "frontier_quests:test_tr_never" } ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_tr_g/only", "title": "TR G Only", "giver": "test_tr_g", "excludes": [ "test_tr_g/other_way" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_tr_g/other_way", "title": "TR G Other Way", "giver": "test_tr_g", "excludes": [ "test_tr_g/only" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_tr_g/after_other_way", "title": "TR G After Other Way", "giver": "test_tr_g", "requires": [ "test_tr_g/other_way" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_tr_g/daily", "title": "TR G Daily", "giver": "test_tr_g", "requires": [ "test_tr_g/only" ], "repeat": { "reset": "daily" }, "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_tr_i/order", "title": "TR I Order", "giver": "test_tr_d", "accept_at": "minecraft:lectern", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_tr_j/after_order", "title": "TR J After Order", "giver": "test_tr_f", "requires": [ "test_tr_i/order" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_tr_h/first", "title": "TR H First", "giver": "test_tr_b", "chapter": "tr_next", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_tr_k/work", "title": "TR K Work", "giver": "test_tr_c", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_tr_y/account", "title": "TR Y Account", "giver": "test_tr_d", "accept_at": "minecraft:lectern", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_tr_y/load", "title": "TR Y Load", "giver": "test_tr_d", "accept_at": "minecraft:lectern", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_tr_l/after_load", "title": "TR L After Load", "giver": "test_tr_f", "requires": [ "test_tr_y/load" ], "tasks": [ { "type": "checkmark" } ] }
+  ]
+}

@@ -10,15 +10,22 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+/** Small codecs shared by the quest model. */
 public final class Codecs {
     private static final Pattern QUEST_ID = Pattern.compile("[a-z0-9_./-]+");
 
+    /** A quest id: lowercase path characters, slashes allowed ({@code farmer/seed_hunting}). */
     public static final Codec<String> QUEST_ID_CODEC = Codec.STRING.validate(s ->
             QUEST_ID.matcher(s).matches() ? DataResult.success(s)
                     : DataResult.error(() -> "Not a valid quest id (use a-z 0-9 _ . / -): '" + s + "'"));
 
+    /** A positive count. */
     public static final Codec<Integer> COUNT = Codec.intRange(1, Integer.MAX_VALUE);
 
+    /**
+     * The {@code giver} field of a quest: not set (outer empty), an explicit null (inner empty: "no giver", whatever
+     * the line says), or an id. Written by hand because a map reader hides null values from {@code get}.
+     */
     public static final MapCodec<Optional<Optional<String>>> GIVER = new MapCodec<>() {
         private static final String KEY = "giver";
 

@@ -6,13 +6,20 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import org.jetbrains.annotations.Nullable;
 
+/**
+ * The trades of a player's journal: each trade he has met, his grade in it, its quests he has, and how
+ * to go on when none of them is under way. A quest he has not taken never travels: a step names only who to talk to,
+ * the number of a chapter, or a quest already in his journal.
+ */
 public record TradesView(List<Entry> trades) {
+    /** No trades in the pack, or none met yet. */
     public static final TradesView NONE = new TradesView(List.of());
 
     public TradesView {
         trades = List.copyOf(trades);
     }
 
+    /** The trade that holds this quest of the journal, or null. */
     @Nullable
     public Entry withQuest(String questId) {
         for (Entry trade : trades)
@@ -21,15 +28,23 @@ public record TradesView(List<Entry> trades) {
         return null;
     }
 
+    /** How to go on in a trade. */
     public enum Kind {
+        /** A quest of it is under way: there is nothing to add. */
         NONE,
+        /** {@link Step#givers} have work to offer that leads on. */
         TALK,
+        /** {@link Step#quest}, under way, has to be finished first. */
         FINISH,
+        /** Nothing before chapter {@link Step#chapter}. */
         WAIT,
+        /** Nothing now, and the story does not say when. */
         NOTHING,
+        /** Every quest of the trade is done (the jobs that repeat are not counted). */
         DONE
     }
 
+    /** The next step; only the field its {@link Kind} names is filled. */
     public record Step(Kind kind, List<String> givers, String quest, int chapter) {
         public static final Step NONE = new Step(Kind.NONE, List.of(), "", 0);
         public static final Step NOTHING = new Step(Kind.NOTHING, List.of(), "", 0);
@@ -59,6 +74,7 @@ public record TradesView(List<Entry> trades) {
                 Step::new);
     }
 
+    /** The grade held: from 1, 0 before the first; out of {@code of}, 0 for a trade without grades. Its name as key and English. */
     public record Grade(int number, int of, String key, String english) {
         public static final StreamCodec<RegistryFriendlyByteBuf, Grade> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Grade::number,
@@ -68,6 +84,11 @@ public record TradesView(List<Entry> trades) {
                 Grade::new);
     }
 
+    /**
+     * One trade: its id, its name (translation key and English), the giver whose face it has, the grade held, the quests of
+     * the journal that belong to it (under way and done, the missions of the story too), which of them are long accounts
+     * of long standing (shown apart, they do not say the trade is going on) and the next step.
+     */
     public record Entry(String id, String key, String english, String giver, Grade grade, List<String> quests,
                         List<String> freight, Step step) {
         public static final StreamCodec<RegistryFriendlyByteBuf, Entry> CODEC = StreamCodec.composite(

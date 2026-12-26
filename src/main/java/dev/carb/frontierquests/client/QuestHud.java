@@ -26,24 +26,43 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+/**
+ * The pinned quests on the screen, under a "Journal" heading with the keys that open the journal and hide the list:
+ * up to five, each a title and only what is left to do now (the current task of a
+ * sequence, the unfinished ones otherwise) in a few words, with the item's icon and how many are still missing. With
+ * nothing pinned the first mission under way is pinned
+ * ({@link #pinFirstMission}); without one only the heading shows. The HUD key hides the list and leaves the same
+ * heading. Hidden while a
+ * screen is open, with F1, with F3 (the debug screen) and with the HUD key. The lines are laid out when the journal
+ * (or the language)
+ * changes and only drawn after that, so a frame does no text work beyond drawing.
+ */
 public final class QuestHud {
     private static final int WIDTH = 120;
     private static final int TITLE_LINE = 8;
     private static final int TASK_LINE = 8;
+    /** Text sizes relative to the normal GUI font, before the configurable overall HUD scale. */
     private static final float TITLE_SCALE = 0.8f;
     private static final float TASK_SCALE = 0.7f;
     private static final float ICON_SCALE = 0.8f;
+    /** Empty space kept between the last line and the bottom of the screen (GUI pixels). */
     private static final int BOTTOM_MARGIN = 4;
 
     private static final int ICON = 9;
+    /** Height of the "Journal" heading with its keys. */
     private static final int HEADER = TITLE_LINE + 3;
 
+    /**
+     * One thing to do: its few words, the item drawn in front (or empty), "×12" still missing (or ""); {@code sub}: a
+     * material still to bring to a site, set in under its task.
+     */
     private record TaskLine(FormattedCharSequence text, ItemStack icon, String missing, boolean ready, boolean sub) {
         TaskLine(FormattedCharSequence text, ItemStack icon, String missing, boolean ready) {
             this(text, icon, missing, ready, false);
         }
     }
 
+    /** At most this many lines of a site's materials under its task; past it, the last one says how many more. */
     private static final int NEEDS_SHOWN = 3;
     private static final int SUB_INDENT = 5;
 
@@ -56,12 +75,15 @@ public final class QuestHud {
     private static List<Block> blocks = List.of();
     private static int builtVersion = -1;
     private static String builtLanguage = "";
+    /** What the pinned delivery tasks showed as carried when the lines were laid out; rechecked every few ticks. */
     private static long builtCarry;
     private static int carryCheckedAt = -1;
+    /** The journal version for which the pins were last looked at, so an empty list asks only once. */
     private static int pinsCheckedAt = -1;
 
     private QuestHud() {}
 
+    /** Forces a re-layout at the next frame. */
     public static void invalidate() {
         builtVersion = -1;
     }
@@ -75,6 +97,7 @@ public final class QuestHud {
             return;
         if (open)
             refresh(mc);
+        // the list's size times its text size in GUI Scale steps; never wider than the screen
         float scale = Math.min(QuestsConfig.HUD_SCALE.get().floatValue() * ScaledScreen.factor(QuestsConfig.hudTextSize()),
                 (g.guiWidth() - 8f) / (WIDTH + 6));
         boolean right = QuestsConfig.HUD_SIDE.get() == QuestsConfig.HudSide.RIGHT;
@@ -84,13 +107,15 @@ public final class QuestHud {
         g.pose().translate(x, y, 0);
         g.pose().scale(scale, scale, 1f);
         header(g, mc.font, open);
-        if (open)
+        if (open)   // the rows that fit between the top edge and the bottom of the screen, in the scaled space
             list(g, mc.font, (g.guiHeight() - BOTTOM_MARGIN - y) / scale);
         g.pose().popPose();
     }
 
+    /** Lays the lines out again when the journal, the language or what the player carries has changed. */
     private static void refresh(Minecraft mc) {
         String language = mc.getLanguageManager().getSelected();
+        // picking up or dropping a quest item changes the count without any message from the server
         if (builtVersion == ClientJournal.version() && mc.player.tickCount / 5 != carryCheckedAt) {
             carryCheckedAt = mc.player.tickCount / 5;
             if (carrySignature() != builtCarry)
@@ -104,6 +129,10 @@ public final class QuestHud {
         }
     }
 
+    /**
+     * The list is shown and nothing is pinned: asks the server to pin the first mission under way, in the order of the
+     * journal. Only quests already taken: what a giver still has to offer is never shown here.
+     */
     private static void pinFirstMission() {
         if (!ClientJournal.pins().isEmpty())
             return;
@@ -114,12 +143,14 @@ public final class QuestHud {
             }
     }
 
+    /** The pinned quests under the heading, as many as fit in {@code fit}. */
     private static void list(GuiGraphics g, Font font, float fit) {
         int row = HEADER;
         for (Block block : blocks) {
             int room = (int) Math.floor(fit - row);
             if (room < TITLE_LINE + 3)
                 break;
+            // Title, then as many tasks as fit; a block cut short ends the list.
             int shown = Math.max(0, Math.min(block.tasks().size(), (room - TITLE_LINE - 3) / TASK_LINE));
             int height = TITLE_LINE + shown * TASK_LINE + 3;
             g.fill(-2, row - 1, WIDTH + 2, row + height - 2, 0x66000000);
@@ -139,6 +170,7 @@ public final class QuestHud {
         }
     }
 
+    /** One task line at {@code line}: the item icon, the description, then the tick or what is still missing at the right. */
     private static void drawTask(GuiGraphics g, Font font, TaskLine task, int line) {
         int tx = task.sub() ? 6 + SUB_INDENT : 6;
         if (!task.icon().isEmpty()) {
@@ -149,6 +181,7 @@ public final class QuestHud {
             g.pose().popPose();
             tx += ICON;
         }
+        // the descriptions of the tasks are drawn smaller than the quest titles (more fits on a line)
         g.pose().pushPose();
         g.pose().translate(tx, line + 1, 0);
         g.pose().scale(TASK_SCALE, TASK_SCALE, 1f);
@@ -169,6 +202,11 @@ public final class QuestHud {
         }
     }
 
+    /**
+     * The heading: "Journal" on the left, and on the right the keys that open the journal and hide the
+     * list, as the player has bound them (an unbound key is left out). With the list hidden it stays, the same size and
+     * with the same keys in the same place, so the player remembers how to bring it back.
+     */
     private static void header(GuiGraphics g, Font font, boolean open) {
         g.fill(-2, -1, WIDTH + 2, HEADER - 2, 0x99000000);
         g.pose().pushPose();
@@ -177,12 +215,13 @@ public final class QuestHud {
         g.pose().popPose();
         Component hide = Component.translatable("frontier_quests.hud.key.hide");
         Component show = Component.translatable("frontier_quests.hud.key.show");
-        float room = Math.max(font.width(hide), font.width(show)) * TASK_SCALE;
+        float room = Math.max(font.width(hide), font.width(show)) * TASK_SCALE;   // the keys do not move when it is toggled
         float left = keyHint(g, font, QuestsClient.TOGGLE_HUD, open ? hide : show, room, WIDTH);
         Component journal = Component.translatable("frontier_quests.hud.key.open");
         keyHint(g, font, QuestsClient.OPEN_JOURNAL, journal, font.width(journal) * TASK_SCALE, left - 4);
     }
 
+    /** A key drawn as a small keycap followed by what it does, in {@code labelW} ending at {@code right}; returns where it starts. */
     private static float keyHint(GuiGraphics g, Font font, KeyMapping key, Component what, float labelW, float right) {
         if (key.isUnbound())
             return right;
@@ -198,8 +237,8 @@ public final class QuestHud {
         g.pose().pushPose();
         g.pose().translate(x, 0, 0);
         int w = Math.round(capW), h = 7;
-        g.fill(0, -1, w, h, 0xFF8F8878);
-        g.fill(1, 0, w - 1, h - 1, 0xFF3A322A);
+        g.fill(0, -1, w, h, 0xFF8F8878);           // the keycap's rim
+        g.fill(1, 0, w - 1, h - 1, 0xFF3A322A);    // its face
         g.pose().translate(2, 1, 0);
         g.pose().scale(TASK_SCALE, TASK_SCALE, 1f);
         g.drawString(font, cap, 0, 0, 0xFFE6E0D0, false);
@@ -207,6 +246,11 @@ public final class QuestHud {
         return x;
     }
 
+    /**
+     * How far below the top edge the list starts: the config value when set, otherwise (right side only, where the
+     * minimap sits) below the minimap a map mod reports through {@link HudLayout} (Frontier Map's, from Frontier Core),
+     * otherwise at the top.
+     */
     private static int topOffset() {
         int configured = QuestsConfig.HUD_TOP_OFFSET.get();
         if (configured >= 0)
@@ -214,6 +258,7 @@ public final class QuestHud {
         return HudLayout.rightTop();
     }
 
+    /** The potion icons sit in the top right corner: start below them. */
     private static int effectsHeight(Minecraft mc) {
         if (mc.player.getActiveEffects().isEmpty())
             return 0;
@@ -227,6 +272,7 @@ public final class QuestHud {
         return (beneficial ? 26 : 0) + (harmful ? 26 : 0);
     }
 
+    /** The sum of the carried counts of the pinned active delivery tasks (cheap: a few inventory scans every 5 ticks). */
     private static long carrySignature() {
         long sum = 0;
         for (String id : ClientJournal.pins()) {
@@ -240,17 +286,27 @@ public final class QuestHud {
         return sum;
     }
 
+    /**
+     * One task still to do. The words: the quest's own {@code hud} when the quest is that one task, else the task's
+     * short line ({@link TaskInfo#hudLabel}). The count is what is still missing, never a "step 2 of 2"; a delivery
+     * whose items are all in the pockets shows green with a check (it only needs handing over).
+     */
     private static TaskLine line(Font font, QuestInfo info, QuestView view, int i) {
         TaskInfo task = info.tasks().get(i);
         long left = task.target() - Math.min(CarriedProgress.shown(task, view.dyn().progress(i)), task.target());
         boolean ready = left <= 0;
         String missing = ready || !task.showsCount() ? "" : "×" + Texts.number(left);
         Component words = words(info, i);
+        // the words are drawn at TASK_SCALE: what they may measure at full size is more than what is left of the line
         int room = Math.round((WIDTH - 6 - (task.icon().isEmpty() ? 0 : ICON)
                 - (ready ? 9 * TASK_SCALE + 4 : missing.isEmpty() ? 0 : font.width(missing) * TASK_SCALE + 4)) / TASK_SCALE);
         return new TaskLine(Rows.truncate(font, words, room), task.icon(), missing, ready);
     }
 
+    /**
+     * A task's line and, when its few words do not say the item by name, a second one with the item exactly as Minecraft
+     * calls it; the icon and the count then go with the name.
+     */
     private static void addTask(Font font, QuestInfo info, QuestView view, int i, List<TaskLine> out) {
         TaskLine line = line(font, info, view, i);
         Component item = line.ready() ? null : info.tasks().get(i).requiredItem(false).orElse(null);
@@ -264,11 +320,16 @@ public final class QuestHud {
         out.add(new TaskLine(Rows.truncate(font, item, room), line.icon(), line.missing(), false, true));
     }
 
+    /** The few words of a task: the quest's own {@code hud} when it is the only one, else the task's short line. */
     private static Component words(QuestInfo info, int i) {
         return info.tasks().size() == 1 && !info.hud().isEmpty() ? info.hudText(ClientJournal.CONTEXT)
                 : info.tasks().get(i).hudLabel(info.keyBase(), i, ClientJournal.CONTEXT);
     }
 
+    /**
+     * The materials a site still asks for, under its task: a few lines, icon, name and how many; past
+     * {@link #NEEDS_SHOWN} the last line says how many more there are, all of them listed in the journal.
+     */
     private static void needLines(Font font, List<dev.carb.frontierquests.api.view.QuestNeed> needs, List<TaskLine> out) {
         int shown = needs.size() <= NEEDS_SHOWN ? needs.size() : NEEDS_SHOWN - 1;
         for (int n = 0; n < shown; n++) {
@@ -289,6 +350,7 @@ public final class QuestHud {
         builtLanguage = language;
         List<Block> out = new ArrayList<>();
         boolean onlyNotes = false;
+        // the notes of other mods first (for example a «Wanted» notice): a title and its lines, drawn like a quest
         for (dev.carb.frontierquests.api.client.HudNotes.Note note : dev.carb.frontierquests.api.client.HudNotes.all()) {
             List<TaskLine> lines = new ArrayList<>();
             for (Component text : note.lines())
@@ -297,7 +359,7 @@ public final class QuestHud {
                     note.color(), lines));
             onlyNotes |= note.only();
         }
-        if (onlyNotes) {
+        if (onlyNotes) {                    // a fine to pay: nothing else can be done, so only its note shows
             blocks = List.copyOf(out);
             return;
         }
@@ -307,13 +369,13 @@ public final class QuestHud {
                 continue;
             var info = view.info();
             Component title = info.titleText(ClientJournal.CONTEXT);
-            boolean mission = view.dyn().mission();
+            boolean mission = view.dyn().mission();      // the main field without a story file
             Component shown = mission ? Component.literal("★ ").append(title) : title;
             if (info.together())
                 shown = Component.empty().append(Markup.parse("<together>")).append(" ").append(shown);
             List<TaskLine> tasks = new ArrayList<>();
             int current = -1;
-            int readable = info.shownTasks(view.dyn());
+            int readable = info.shownTasks(view.dyn());   // a finale keeps its last task for its turn
             for (int i = 0; i < readable; i++) {
                 if (view.dyn().progress(i) >= info.tasks().get(i).target())
                     continue;
@@ -331,11 +393,12 @@ public final class QuestHud {
                             String.join(", ", ClientJournal.gatherNames(id))), (int) (WIDTH / TASK_SCALE)),
                             ItemStack.EMPTY, "", false));
             }
-            if (current < 0 && !info.tasks().isEmpty())
+            if (current < 0 && !info.tasks().isEmpty()) // all done, the quest closes in a moment
                 tasks.add(new TaskLine(Component.translatable("frontier_quests.hud.ready").getVisualOrderText(), ItemStack.EMPTY, "", true));
             out.add(new Block(Rows.truncate(font, shown.copy().withStyle(ChatFormatting.BOLD),
                     (int) (WIDTH / TITLE_SCALE)), mission ? Rows.GOLD : 0xFFFFFFFF, tasks));
         }
+        // a gathering for a quest not taken yet (Hank waiting for everybody at the edge of town): its title and the wait
         String gathering = ClientJournal.gatherQuest();
         QuestView pending = gathering == null ? null : ClientJournal.quest(gathering);
         if (gathering != null && (pending == null || pending.dyn().status() != QuestStatus.ACTIVE

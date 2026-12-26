@@ -1,0 +1,15 @@
+{
+  "line": "test_offer_pick_world",
+  "title": "Test Offer Pick World",
+  "giver": "test_offer_pick_world_npc",
+  "choices": [
+    { "id": "test_offer_pick_world/the_spring", "title": "The Spring", "description": "Share it or split the year.",
+      "quests": [ "test_offer_pick_world/share", "test_offer_pick_world/split" ] }
+  ],
+  "quests": [
+    { "id": "test_offer_pick_world/share", "title": "Share", "choice_label": "Share it", "together": true,
+      "excludes": [ "test_offer_pick_world/split" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_offer_pick_world/split", "title": "Split", "choice_label": "Split the year", "together": true,
+      "excludes": [ "test_offer_pick_world/share" ], "tasks": [ { "type": "checkmark" } ] }
+  ]
+}

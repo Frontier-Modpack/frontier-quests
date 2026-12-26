@@ -25,6 +25,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.Nullable;
 
+/**
+ * The markup tags that produce a piece of text of their own (items, tags, names, positions, keys, quest links,
+ * measurements), used by {@link MarkupParser}. Each returns null when its argument is malformed, which leaves the tag
+ * as plain text.
+ */
 final class MarkupLeaves {
     private MarkupLeaves() {}
 
@@ -64,6 +69,7 @@ final class MarkupLeaves {
         };
     }
 
+    /** {@code ns:id} or {@code ns:id*8}, optionally followed by {@code |words} shown in place of the name. */
     @Nullable
     private static Component item(String arg, Markup.Context ctx) {
         String label = null;
@@ -88,7 +94,7 @@ final class MarkupLeaves {
         }
         ResourceLocation key = ResourceLocation.tryParse(id.trim());
         Optional<Holder.Reference<Item>> holder = key == null ? Optional.empty() : BuiltInRegistries.ITEM.getHolder(key);
-        if (holder.isEmpty() || holder.get().value() == Items.AIR)
+        if (holder.isEmpty() || holder.get().value() == Items.AIR) // a mod missing: the words alone, if there are any
             return label == null ? null : Component.literal(count > 1 ? count + " " + label : label);
         ItemStack stack = new ItemStack(holder.get());
         Component canonical = ctx.itemName(stack);
@@ -97,6 +103,7 @@ final class MarkupLeaves {
         return label == null ? itemName(stack, count, ctx.icons(), stack.getHoverName()) : itemName(stack, count, ctx.icons(), Component.literal(label));
     }
 
+    /** {@code #ns:path} (the '#' is optional): the first item of the tag. */
     @Nullable
     private static Component itemTag(String arg, Markup.Context ctx) {
         ResourceLocation key = ResourceLocation.tryParse(arg.startsWith("#") ? arg.substring(1) : arg);
@@ -111,6 +118,7 @@ final class MarkupLeaves {
         }).orElse(null);
     }
 
+    /** An item's name, with a count in front if more than one, coloured, with the item as its hover; {@code icon}: with the icon placeholder in front. */
     static Component itemName(ItemStack stack, int count, boolean icon, Component shown) {
         MutableComponent name = Component.empty();
         if (count > 1)
@@ -122,6 +130,7 @@ final class MarkupLeaves {
                 .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_ITEM, new HoverEvent.ItemStackInfo(stack))));
     }
 
+    /** {@code x,y,z}: shown as "x, y, z"; a click copies "x y z". */
     @Nullable
     private static Component pos(String arg) {
         String[] parts = arg.split(",");

@@ -10,6 +10,10 @@ import java.util.UUID;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 
+/**
+ * The records kept for an owner beside the status of their quests: rewards claimed or held back for lack of room,
+ * found quests received, items unlocked. None of these moves a quest from one status to another.
+ */
 final class OwnerRecords {
     private OwnerRecords() {}
 
@@ -36,6 +40,7 @@ final class OwnerRecords {
         }
     }
 
+    /** The quests of the owner with rewards held back (known quests only), sorted by id. */
     static List<String> withHeldRewards(MinecraftServer server, UUID owner) {
         OwnerData data = QuestProgress.get(server).owner(owner);
         if (data == null)
@@ -48,6 +53,7 @@ final class OwnerRecords {
         return out;
     }
 
+    /** The quests of the owner completed but not yet paid (known quests only), sorted by id. */
     static List<String> unclaimed(MinecraftServer server, UUID owner) {
         OwnerData data = QuestProgress.get(server).owner(owner);
         if (data == null)
@@ -59,6 +65,10 @@ final class OwnerRecords {
         return out;
     }
 
+    /**
+     * Whether the {@code on_accept} items of the quest the owner has just taken are still to be handed over in this
+     * run, and marks them handed. False when the same run already had them: taken, dropped and taken again.
+     */
     static boolean takeAcceptItems(MinecraftServer server, UUID owner, dev.carb.frontierquests.api.quest.Quest quest) {
         QuestProgress prog = QuestProgress.get(server);
         OwnerData data = prog.owner(owner);
@@ -93,6 +103,8 @@ final class OwnerRecords {
         return data != null && data.unlocked.contains(item);
     }
 
+    // --- dishes made by the player's own hands ---
+
     static void addMade(MinecraftServer server, UUID owner, ResourceLocation item, long count) {
         if (count <= 0)
             return;
@@ -106,6 +118,7 @@ final class OwnerRecords {
         return data == null ? 0 : data.made.getOrDefault(item, 0L);
     }
 
+    /** The items the owner has made by hand, with how many are still to be handed over. */
     static Map<ResourceLocation, Long> madeItems(MinecraftServer server, UUID owner) {
         OwnerData data = QuestProgress.get(server).owner(owner);
         return data == null ? Map.of() : java.util.Collections.unmodifiableMap(data.made);

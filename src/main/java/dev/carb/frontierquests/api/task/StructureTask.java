@@ -17,6 +17,10 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 
+/**
+ * Step inside a generated structure (one of its pieces, not only the box around them all), or any structure of a tag.
+ * <p>JSON fields: "structure" (id or #tag).
+ */
 public record StructureTask(RegistryMatcher<Structure> structure) implements PlaceTask {
     public static final TaskType<StructureTask> TYPE = new TaskType<>(FrontierQuests.id("structure"), RecordCodecBuilder.mapCodec(i -> i.group(
             RegistryMatcher.codec(Registries.STRUCTURE).fieldOf("structure").forGetter(StructureTask::structure)
@@ -27,6 +31,10 @@ public record StructureTask(RegistryMatcher<Structure> structure) implements Pla
         return TYPE;
     }
 
+    /**
+     * Reads the references the player's own chunk already holds: a chunk no structure reaches (most of them) costs one
+     * look at an empty map.
+     */
     @Override
     public boolean holds(ServerPlayer player) {
         ServerLevel level = player.serverLevel();
@@ -42,9 +50,11 @@ public record StructureTask(RegistryMatcher<Structure> structure) implements Pla
         return false;
     }
 
+    /** {@code starts}: the chunks where the structures that reach this one begin. */
     private static boolean insidePiece(ServerLevel level, BlockPos pos, Structure structure, LongSet starts) {
         for (LongIterator it = starts.iterator(); it.hasNext(); ) {
             long at = it.nextLong();
+            // never asks for a chunk nobody keeps ("false"): it is a few chunks away, held by the player's own ticket
             ChunkAccess chunk = level.getChunkSource().getChunk(ChunkPos.getX(at), ChunkPos.getZ(at), ChunkStatus.STRUCTURE_STARTS, false);
             StructureStart start = chunk == null ? null : chunk.getStartForStructure(structure);
             if (start != null && start.isValid() && level.structureManager().structureHasPieceAt(pos, start))

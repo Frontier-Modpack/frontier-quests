@@ -1,0 +1,18 @@
+{
+  "line": "test_story_quests",
+  "title": "Test Story Quests",
+  "giver": "test_story_npc",
+  "quests": [
+    { "id": "test_story/first", "title": "First", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_story/second", "title": "Second", "requires": [ "test_story/first" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_story/third", "title": "Third", "requires": [ "test_story/second" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_story/late", "title": "Late", "requires": [ "test_story/third" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_story/side", "title": "Side", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_story/either", "title": "Either", "requires_any": [ "test_story/first", "test_story/side" ],
+      "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_story/left", "title": "Left", "excludes": [ "test_story/right" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_story/right", "title": "Right", "excludes": [ "test_story/left" ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_story/arrive", "title": "Arrive", "giver": "test_story_mule", "tasks": [ { "type": "checkmark" } ],
+      "rewards": [ { "type": "trigger", "id": "frontier_quests:test_story_arrives" } ] }
+  ]
+}

@@ -9,15 +9,21 @@ import java.util.UUID;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
+/**
+ * Pays the rewards of completed quests: at completion, those of quests completed while the player was away, and those
+ * held back for lack of room once there is room. What does not fit is remembered in the quest state.
+ */
 final class RewardGrants {
     private RewardGrants() {}
 
+    /** The rewards of a quest the player has just completed, in front of them. */
     static void grantCompleted(ServerPlayer player, UUID owner, Quest quest) {
         long held = Rewards.grant(player, quest, QuestStates.paidRewards(player.server, owner, quest.id()));
         QuestStates.markClaimed(player.server, owner, quest.id());
         hold(player.server, owner, quest.id(), held);
     }
 
+    /** Rewards of quests the player completed while offline. */
     static void grantUnclaimed(ServerPlayer player) {
         MinecraftServer server = player.server;
         for (String id : QuestStates.unclaimed(server, player.getUUID())) {
@@ -31,6 +37,7 @@ final class RewardGrants {
         }
     }
 
+    /** See {@link QuestRuntime#grantHeld}. */
     static void grantHeld(ServerPlayer player) {
         PooledDelivery.grantPending(player);
         MinecraftServer server = player.server;
@@ -43,6 +50,7 @@ final class RewardGrants {
         }
     }
 
+    /** Adds the rewards just held back to those still waiting from an earlier completion. */
     private static void hold(MinecraftServer server, UUID owner, String questId, long held) {
         if (held != 0)
             QuestStates.setHeldRewards(server, owner, questId, QuestStates.heldRewards(server, owner, questId) | held);

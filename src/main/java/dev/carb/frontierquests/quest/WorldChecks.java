@@ -27,6 +27,11 @@ import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
+/**
+ * The names in the quests that only a running world can check: biomes, structures, dimensions and advancements come from
+ * datapacks too, and may be read after the quests. Logged once the server has started and after each {@code /reload},
+ * and part of {@code /fq validate}. Warnings: the thing may belong to a mod that is not installed.
+ */
 public final class WorldChecks {
     private WorldChecks() {}
 
@@ -34,7 +39,7 @@ public final class WorldChecks {
         bus.addListener(ServerStartedEvent.class, e -> log(e.getServer()));
         bus.addListener(OnDatapackSyncEvent.class, e -> {
             MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-            if (e.getPlayer() == null && server != null)
+            if (e.getPlayer() == null && server != null)    // a /reload, not a player joining
                 log(server);
         });
     }
@@ -44,11 +49,13 @@ public final class WorldChecks {
             FrontierQuests.LOGGER.warn("Quest warning: {}", issue);
     }
 
+    /** What these quests name and this world does not have. */
     public static List<ValidationIssue> issues(MinecraftServer server, Collection<Quest> quests) {
         List<ValidationIssue> out = new ArrayList<>();
         for (Quest quest : quests) {
             Stream.concat(quest.tasks().stream().map(Task::def), quest.start().stream().map(StartTrigger::def))
                     .forEach(def -> missing(server, def).ifPresent(what -> out.add(ValidationIssue.warn(quest.id(), what))));
+            // with no mod that has NPCs, a giver that is not the journal's is a typo (the loader checks the rest)
             quest.giver().filter(giver -> Givers.knownPredicate() == null && !Givers.isKnown(giver)).ifPresent(giver ->
                     out.add(ValidationIssue.warn(quest.id(), "unknown giver '" + giver + "': no mod registered it and there is no file "
                             + GiverLoader.DIRECTORY + "/" + giver + ".json")));

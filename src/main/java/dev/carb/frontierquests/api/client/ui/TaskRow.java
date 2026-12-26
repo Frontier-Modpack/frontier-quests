@@ -15,6 +15,7 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
+/** A task: a check box, its wrapped description, an optional item icon, the count at the right and grey hints under it. */
 final class TaskRow implements ScrollList.Row {
     private final boolean done;
     private final ItemStack icon;
@@ -65,6 +66,7 @@ final class TaskRow implements ScrollList.Row {
         for (int i = 0; i < hints.size(); i++)
             g.drawString(font, hints.get(i), x + 16, hy + i * (LINE - 1), MUTED, false);
         if (hovered && !icon.isEmpty() && mx >= x + 16 && mx < x + 16 + TASK_ICON && my >= y && my < y + LINE) {
+            // the item the task is about, named on hover
             if (iconName != null)
                 ScrollList.tooltip(font, iconName, mx, my);
             else
@@ -90,6 +92,7 @@ final class TaskRow implements ScrollList.Row {
     public boolean click(int button, int lx, int ly, int w) {
         if (button != 0)
             return false;
+        // A link in the text (item, quest) keeps its own click; anywhere else on the row ticks a checkmark task.
         if (lx >= 14 && clickStyle(styleAt(Minecraft.getInstance().font, lx - 16 - textShift(), ly), Screen.hasShiftDown(), onQuest))
             return true;
         if (onCheck != null) {

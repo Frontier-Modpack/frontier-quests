@@ -1,0 +1,886 @@
+{
+  "line": "test_runtime",
+  "title": "Test Runtime",
+  "giver": "test_rt_npc",
+  "quests": [
+    {
+      "id": "test_runtime/report_talk",
+      "title": "Report",
+      "tasks": [
+        {
+          "type": "talk",
+          "giver": "test_rt_npc"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/letter",
+      "title": "Letter",
+      "task_mode": "sequence",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:signature"
+        },
+        {
+          "type": "deliver",
+          "item": "minecraft:paper"
+        }
+      ],
+      "rewards": [
+        {
+          "type": "item",
+          "item": "minecraft:copper_ingot"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/together_q",
+      "title": "All together",
+      "together": true,
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:together"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/eotl",
+      "title": "End of the Line",
+      "giver": null,
+      "main": true,
+      "start": [
+        {
+          "type": "join"
+        }
+      ],
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:eotl_done"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/talk_q",
+      "title": "Talk",
+      "tasks": [
+        {
+          "type": "talk",
+          "giver": "test_rt_target"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/loc_q",
+      "title": "Location",
+      "tasks": [
+        {
+          "type": "location",
+          "pos": [
+            100,
+            64,
+            100
+          ],
+          "radius": 3
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/loc_after_change",
+      "title": "Location after a town change",
+      "tasks": [
+        {
+          "type": "location",
+          "pos": [
+            300,
+            64,
+            300
+          ],
+          "radius": 3,
+          "after_town_change": "test_runtime:stones_set"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/loc_wide",
+      "title": "Wide location",
+      "tasks": [
+        {
+          "type": "location",
+          "pos": [
+            5000,
+            64,
+            5000
+          ],
+          "radius": 512
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/loc_nether",
+      "title": "Nether location",
+      "tasks": [
+        {
+          "type": "location",
+          "pos": [
+            100,
+            64,
+            100
+          ],
+          "radius": 3,
+          "dimension": "minecraft:the_nether"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/loc_two",
+      "title": "Two locations",
+      "task_mode": "all",
+      "tasks": [
+        {
+          "type": "location",
+          "pos": [
+            300,
+            64,
+            300
+          ],
+          "radius": 2
+        },
+        {
+          "type": "location",
+          "pos": [
+            336,
+            64,
+            300
+          ],
+          "radius": 2
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/item_q",
+      "title": "Apples",
+      "tasks": [
+        {
+          "type": "item",
+          "item": "minecraft:apple",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/item_have",
+      "title": "Apples at once",
+      "tasks": [
+        {
+          "type": "item",
+          "item": "minecraft:golden_apple",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/item_team",
+      "title": "Apples for the team",
+      "tasks": [
+        {
+          "type": "item",
+          "item": "minecraft:cookie",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/item_personal",
+      "title": "Personal bread",
+      "tasks": [
+        {
+          "type": "item",
+          "item": "minecraft:bread",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/item_seq",
+      "title": "Items in sequence",
+      "task_mode": "sequence",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:item_seq_go"
+        },
+        {
+          "type": "item",
+          "item": "minecraft:melon_slice",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/deliver_q",
+      "title": "Seeds",
+      "deliver": {
+        "consume": true
+      },
+      "tasks": [
+        {
+          "type": "item",
+          "item": "minecraft:wheat_seeds",
+          "count": 8
+        }
+      ],
+      "rewards": [
+        {
+          "type": "item",
+          "item": "minecraft:copper_ingot",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/deliver_look",
+      "title": "Show carrots",
+      "deliver": {
+        "consume": false
+      },
+      "tasks": [
+        {
+          "type": "item",
+          "item": "minecraft:carrot",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/deliver_task",
+      "title": "Bread and a look",
+      "tasks": [
+        {
+          "type": "deliver",
+          "item": "minecraft:bread",
+          "count": 4
+        },
+        {
+          "type": "trigger",
+          "id": "test_rt:inspected"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/deliver_seq",
+      "title": "Deliver in order",
+      "task_mode": "sequence",
+      "tasks": [
+        {
+          "type": "deliver",
+          "item": "minecraft:stick",
+          "count": 2
+        },
+        {
+          "type": "deliver",
+          "item": "minecraft:stone",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/deliver_any",
+      "title": "Deliver either",
+      "task_mode": "any",
+      "tasks": [
+        {
+          "type": "deliver",
+          "item": "minecraft:pumpkin",
+          "count": 1
+        },
+        {
+          "type": "deliver",
+          "item": "minecraft:melon",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/trig_q",
+      "title": "Ping",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:ping"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/trig_q2",
+      "title": "Ping again",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:ping2"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/trig_q3",
+      "title": "Ping for the party",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:ping3"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/trig_personal",
+      "title": "Personal ping",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:ping_personal"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/start_one",
+      "title": "Found one",
+      "giver": null,
+      "start": [
+        {
+          "type": "trigger",
+          "id": "test_rt:found_one",
+          "chance": 1
+        }
+      ],
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:never"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/start_zero",
+      "title": "Found none",
+      "giver": null,
+      "start": [
+        {
+          "type": "trigger",
+          "id": "test_rt:found_zero",
+          "chance": 0
+        }
+      ],
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:never"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/start_req",
+      "title": "Found later",
+      "giver": null,
+      "requires": [
+        "test_runtime/qt_a"
+      ],
+      "start": [
+        {
+          "type": "trigger",
+          "id": "test_rt:found_req"
+        }
+      ],
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:never"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/start_same",
+      "title": "Found by what it asks",
+      "giver": null,
+      "start": [
+        {
+          "type": "trigger",
+          "id": "test_rt:found_same"
+        }
+      ],
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:found_same"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/counter_pre",
+      "title": "Counter set early",
+      "tasks": [
+        {
+          "type": "counter",
+          "id": "test_rt:pre",
+          "count": 5
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/counter_off",
+      "giver": null,
+      "start": [
+        {
+          "type": "trigger",
+          "id": "test_rt:offline_counter_start"
+        }
+      ],
+      "title": "Counter while away",
+      "tasks": [
+        {
+          "type": "counter",
+          "id": "test_rt:off",
+          "count": 5
+        }
+      ],
+      "rewards": [
+        {
+          "type": "item",
+          "item": "minecraft:gold_ingot"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/counter_idx",
+      "title": "Counters in the index",
+      "tasks": [
+        {
+          "type": "counter",
+          "id": "test_rt:idx",
+          "count": 999
+        },
+        {
+          "type": "counter",
+          "id": "test_rt:idx",
+          "count": 888
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/counter_two",
+      "title": "Two counters",
+      "tasks": [
+        {
+          "type": "counter",
+          "id": "test_rt:two",
+          "count": 4
+        },
+        {
+          "type": "counter",
+          "id": "test_rt:two",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/qt_a",
+      "title": "Watched A",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:qt_a"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/qt_b",
+      "title": "Watched B",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:qt_b"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/qt_c",
+      "title": "Watched C",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:qt_c"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/qt_p",
+      "title": "Watched personal",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:qt_p"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/quests_q",
+      "title": "Both watched",
+      "tasks": [
+        {
+          "type": "quests",
+          "quests": [
+            "test_runtime/qt_a",
+            "test_runtime/qt_b"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/quests_pre",
+      "title": "Watched earlier",
+      "tasks": [
+        {
+          "type": "quests",
+          "quests": [
+            "test_runtime/qt_c"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/quests_p",
+      "title": "Personal watched",
+      "tasks": [
+        {
+          "type": "quests",
+          "quests": [
+            "test_runtime/qt_p"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/seq_q",
+      "title": "Sequence",
+      "task_mode": "sequence",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:s1"
+        },
+        {
+          "type": "trigger",
+          "id": "test_rt:s2"
+        },
+        {
+          "type": "trigger",
+          "id": "test_rt:s3"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/any_q",
+      "title": "Any",
+      "task_mode": "any",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:a1"
+        },
+        {
+          "type": "trigger",
+          "id": "test_rt:a2"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/all_q",
+      "title": "All",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:l1"
+        },
+        {
+          "type": "trigger",
+          "id": "test_rt:l2"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/rewards_q",
+      "title": "Every reward",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:go_rewards"
+        }
+      ],
+      "rewards": [
+        {
+          "type": "item",
+          "item": "minecraft:diamond",
+          "count": 3
+        },
+        {
+          "type": "item",
+          "item": {
+            "id": "minecraft:paper",
+            "components": {
+              "minecraft:custom_model_data": 7
+            }
+          },
+          "count": 100
+        },
+        {
+          "type": "xp",
+          "amount": 7
+        },
+        {
+          "type": "xp",
+          "amount": 2,
+          "levels": true
+        },
+        {
+          "type": "loot_table",
+          "table": "frontier_quests:test_gift"
+        },
+        {
+          "type": "command",
+          "command": "tag @s add fq_server_tag",
+          "as": "server"
+        },
+        {
+          "type": "command",
+          "command": "tag @s add fq_player_tag",
+          "as": "player"
+        },
+        {
+          "type": "command",
+          "command": "trigger fq_trig",
+          "as": "player"
+        },
+        {
+          "type": "unlock",
+          "items": [
+            "minecraft:netherite_ingot",
+            "#minecraft:planks"
+          ]
+        },
+        {
+          "type": "trigger",
+          "id": "test_rt:reward_hook"
+        },
+        {
+          "type": "trigger",
+          "id": "test_rt:nobody_listens"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/rewards_team",
+      "title": "Team reward",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:go_team"
+        }
+      ],
+      "rewards": [
+        {
+          "type": "item",
+          "item": "minecraft:emerald",
+          "count": 5
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/rewards_full",
+      "title": "Full inventory",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:go_full"
+        }
+      ],
+      "rewards": [
+        {
+          "type": "item",
+          "item": "minecraft:diamond",
+          "count": 70
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/town_step",
+      "title": "A step of one player",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:town_step"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/town_world",
+      "title": "A change of the town",
+      "together": true,
+      "requires": [
+        "test_runtime/town_step"
+      ],
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:town_world"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/town_personal",
+      "title": "A step of one's own",
+      "requires": [
+        "test_runtime/town_step"
+      ],
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:town_personal"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/gives_q",
+      "title": "A task that gives",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:gives_a",
+          "gives": {
+            "item": "minecraft:paper",
+            "count": 2
+          }
+        },
+        {
+          "type": "trigger",
+          "id": "test_rt:gives_b"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/lost_gift_q",
+      "title": "A gift lost on the way",
+      "task_mode": "sequence",
+      "tasks": [
+        {
+          "type": "talk",
+          "giver": "test_rt_npc",
+          "gives": {
+            "item": "minecraft:paper"
+          }
+        },
+        {
+          "type": "deliver",
+          "giver": "test_rt_npc",
+          "item": "minecraft:paper",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/meant_for_q",
+      "title": "Bread meant for someone",
+      "task_mode": "sequence",
+      "tasks": [
+        {
+          "type": "talk",
+          "giver": "test_rt_npc",
+          "gives": {
+            "item": "minecraft:bread"
+          }
+        },
+        {
+          "type": "deliver",
+          "giver": "test_rt_npc",
+          "item": "minecraft:bread",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/lead_target",
+      "title": "Where the lead points",
+      "together": true,
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:lead_world"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/lead",
+      "title": "A lead",
+      "giver": null,
+      "start": [
+        {
+          "type": "trigger",
+          "id": "test_rt:lead_found"
+        }
+      ],
+      "tasks": [
+        {
+          "type": "quests",
+          "quests": [
+            "test_runtime/lead_target@active"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/lead_late",
+      "title": "A lead, too late",
+      "giver": null,
+      "start": [
+        {
+          "type": "trigger",
+          "id": "test_rt:lead_late"
+        }
+      ],
+      "tasks": [
+        {
+          "type": "quests",
+          "quests": [
+            "test_runtime/lead_target@active"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/gate_step",
+      "title": "The stage before the gate",
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:gate_step"
+        }
+      ]
+    },
+    {
+      "id": "test_runtime/after_gate",
+      "title": "Past the gate",
+      "requires": [
+        "test_runtime/gate_step"
+      ],
+      "requires_change": [
+        "test_runtime:gate_open"
+      ],
+      "tasks": [
+        {
+          "type": "trigger",
+          "id": "test_rt:never"
+        }
+      ]
+    }
+  ]
+}

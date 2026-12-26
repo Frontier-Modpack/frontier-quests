@@ -22,21 +22,34 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 
+/**
+ * The 10-tick step of the runtime: {@code location} tasks (only for players standing in a chunk that has one), region,
+ * biome, structure, dimension and entity tasks, the statistics ({@link StatTasks}), the state starts, and the
+ * recount of the items of players whose inventory may have changed. Keeps
+ * which inventories to recount; in memory only, forgotten at logout and when the server stops.
+ */
 final class PeriodicStep {
+    /** Players recount their items at most this often (ticks). */
     static final int PERIOD = 10;
+    /** Every this many ticks all players with item tasks are recounted anyway (inventory changes no event announces). */
     private static final int SWEEP = 100;
 
+    /** Players whose inventory changed by an event since the last step. */
     private static final Set<UUID> dirty = new HashSet<>();
+    /** The inventory change counter of each player at the last step. */
     private static final Map<UUID, Integer> lastChanges = new HashMap<>();
+    /** Every player with item tasks is recounted at the next step (the index was rebuilt). */
     private static boolean dirtyAll;
 
     private PeriodicStep() {}
 
+    /** See {@link QuestRuntime#markDirty}. */
     static void markDirty(Player player) {
         if (player instanceof ServerPlayer sp && RuntimeIndex.get(sp.server).has(ItemTask.TYPE))
             dirty.add(sp.getUUID());
     }
 
+    /** Recounts every player with item tasks at the next step. */
     static void recountAll() {
         dirtyAll = true;
     }
@@ -52,6 +65,7 @@ final class PeriodicStep {
         dirtyAll = false;
     }
 
+    /** See {@link QuestRuntime#tick}. */
     static void tick(MinecraftServer server, Collection<ServerPlayer> players, int tickCount) {
         ActiveTasks idx = RuntimeIndex.get(server);
         EntityTasks.tick(server, players, tickCount);
@@ -100,6 +114,7 @@ final class PeriodicStep {
             }
         }
         GatherWaits.send(players, waits);
+        // Recounts can grant items or change external storage. Keep those new notifications for the next step.
         dirtyAll = false;
     }
 
@@ -107,18 +122,19 @@ final class PeriodicStep {
         var pos = player.blockPosition();
         var dimension = player.level().dimension();
         if (!idx.mayHaveLocation(dimension, pos))
-            return;
+            return; // the common case: nothing to look at in this chunk
         UUID self = player.getUUID();
         idx.locationsAt(dimension, pos, entry -> {
             LocationTask location = (LocationTask) entry.def();
             if (!entry.owner().equals(self) || !location.allows(player))
                 return;
             if (location.everyone() && !reachedTask(player.server, self, entry.quest(), entry.task()))
-                return;
+                return;     // already done, or an earlier task still to do: nobody to wait for yet
             List<String> missing = location.everyone() ? missingFrom(player.server, location, entry.quest(), entry.task()) : List.of();
             if (!missing.isEmpty())
                 waits.put(self, new JournalPackets.GatherWait(entry.quest().id(), missing));
             else if (QuestStates.addProgress(player.server, entry.owner(), entry.quest(), entry.task(), 1)) {
+                // its "fires" runs inside the progress, as for every task (Task#fires)
                 boolean completed = Settling.settle(player, entry.owner(), entry.quest(), false);
                 if (!completed && QuestStates.isTaskDone(player.server, entry.owner(), entry.quest(), entry.task()))
                     Notices.locationCompleted(player, entry.quest(), entry.task());
@@ -126,6 +142,7 @@ final class PeriodicStep {
         });
     }
 
+    /** The players online not yet in the area, or who have not done the tasks before this one; empty when all are here. */
     private static List<String> missingFrom(MinecraftServer server, LocationTask location, Quest quest, int task) {
         List<String> missing = new ArrayList<>();
         for (ServerPlayer other : server.getPlayerList().getPlayers())
@@ -134,6 +151,7 @@ final class PeriodicStep {
         return missing;
     }
 
+    /** This task is the player's to do now: not done yet, and every task before it is. */
     private static boolean reachedTask(MinecraftServer server, UUID player, Quest quest, int task) {
         if (QuestStates.isTaskDone(server, player, quest, task))
             return false;

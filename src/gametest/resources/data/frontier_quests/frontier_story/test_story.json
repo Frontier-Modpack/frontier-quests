@@ -1,0 +1,23 @@
+{
+  "partial": true,
+  "chapters": [
+    {
+      "id": "first_steps",
+      "title": "First Steps",
+      "opens": ["test_story_npc"],
+      "missions": [
+        { "id": "test_road", "title": "The Road", "goals": ["test_story/second"] },
+        { "id": "test_fork", "title": "The Fork", "goals": ["test_story/left", "test_story/right"] }
+      ]
+    },
+    {
+      "id": "further_on",
+      "title": "Further On",
+      "opens": ["test_story_mule"],
+      "missions": [
+        { "id": "test_late", "title": "Late", "goals": ["test_story/late"], "includes": ["test_story/arrive"] },
+        { "id": "test_either", "title": "Either Way", "goals": ["test_story/either"] }
+      ]
+    }
+  ]
+}

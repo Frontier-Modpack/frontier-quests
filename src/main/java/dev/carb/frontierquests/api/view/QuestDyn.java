@@ -8,6 +8,19 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import dev.carb.frontierquests.api.quest.QuestStatus;
 
+/**
+ * What changes about a quest for one player: its status, how often it was completed, the wait before a
+ * repeatable can be done again ({@link #NEVER}: not repeatable any more, 0: now), whether it is pinned and the
+ * progress of each task. Two values are equal when the client would draw them the same: a positive wait
+ * counts as one value (the client counts it down by itself), so a ticking wait does not make a resend.
+ *
+ * @param progress one entry per task, in the order of {@link QuestInfo#tasks()}
+ * @param waiting  for an active {@code together} quest: the names of the players online who have not taken it yet
+ * @param mission  a mission of the story for this player now: the yellow mark and the
+ *                 star; the {@code main} field past the last chapter written and in a pack without a story
+ * @param answers what townsfolk answered to the player's questions about the quest, until it is completed ({@link QuestAnswer})
+ * @param needs   what open tasks still wait to be brought, for everybody (a building site's crate, {@link QuestNeed})
+ */
 public record QuestDyn(QuestStatus status, int completions, long repeatWait, boolean pinned, long[] progress,
                        List<String> waiting, List<String> contributors, long lastDay, boolean mission,
                        List<QuestAnswer> answers, List<QuestNeed> needs) {
@@ -28,6 +41,7 @@ public record QuestDyn(QuestStatus status, int completions, long repeatWait, boo
         this(status, completions, repeatWait, pinned, progress, waiting, contributors, lastDay, false);
     }
 
+    /** {@code lastDay}: the last game day to finish an active quest with a deadline ({@code FrontierQuestsApi#deadline}), or -1. */
     public QuestDyn(QuestStatus status, int completions, long repeatWait, boolean pinned, long[] progress,
                     List<String> waiting, List<String> contributors) {
         this(status, completions, repeatWait, pinned, progress, waiting, contributors, -1);
@@ -89,6 +103,7 @@ public record QuestDyn(QuestStatus status, int completions, long repeatWait, boo
                         lastDay, mission, List.copyOf(answers), List.copyOf(needs));
             });
 
+    /** What was answered about this task, or null. */
     public QuestAnswer answer(int task) {
         for (QuestAnswer answer : answers)
             if (answer.task() == task)
@@ -96,6 +111,7 @@ public record QuestDyn(QuestStatus status, int completions, long repeatWait, boo
         return null;
     }
 
+    /** What this task still waits to be brought, in order (empty for most tasks). */
     public List<QuestNeed> needs(int task) {
         if (needs.isEmpty())
             return List.of();

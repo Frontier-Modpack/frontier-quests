@@ -19,12 +19,18 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import dev.carb.frontierquests.api.quest.AbandonResult;
 
+/**
+ * Wires the quest screens' networking: payload registration, the journal sync hooks and the handler of the
+ * journal's buttons. Client and server must run the same {@link #PROTOCOL}.
+ */
 public final class QuestNet {
+    /** Version of the payloads below; bump it when a payload changes. */
     public static final String PROTOCOL = "23";
 
     private QuestNet() {}
 
     public static void register(IEventBus modBus) {
+        // the handlers only run on the client, so the client classes are never loaded on a dedicated server
         modBus.addListener(RegisterPayloadHandlersEvent.class, e -> e.registrar(PROTOCOL)
                 .playToClient(JournalActionPackets.Response.TYPE, JournalActionPackets.Response.CODEC,
                         (packet, ctx) -> dev.carb.frontierquests.client.JournalScreen.receiveActions(packet))
@@ -55,6 +61,7 @@ public final class QuestNet {
             JournalSync.tick(e.getServer());
             OfferedToasts.tick(e.getServer());
         });
+        // a new chapter of the story: the chapter card on the screen of the player who reached it, if online; no chat line
         bus.addListener(dev.carb.frontierquests.api.event.ChapterOpenedEvent.class, e -> {
             ServerPlayer player = e.getServer().getPlayerList().getPlayer(e.getOwner());
             if (player != null && e.getChapter() != null && Net.canReceive(player))
@@ -66,7 +73,7 @@ public final class QuestNet {
             if (server == null)
                 return;
             OfferedToasts.onOffered(server, e.getOwner(), e.getQuest());
-            if (e.getQuest().giver().filter(Givers::inJournal).isPresent())
+            if (e.getQuest().giver().filter(Givers::inJournal).isPresent())     // the journal shows its offers
                 JournalSync.markOwner(server, e.getOwner());
         });
         bus.addListener(PlayerEvent.PlayerLoggedInEvent.class, e -> {
@@ -80,6 +87,7 @@ public final class QuestNet {
                 QuestSharing.logout(player.getUUID());
             }
         });
+        // a /reload replaces the quest book: every journal is sent again
         bus.addListener(OnDatapackSyncEvent.class, e -> e.getRelevantPlayers().forEach(JournalSync::markDirty));
         bus.addListener(ServerStoppedEvent.class, e -> {
             JournalSync.reset();
@@ -89,6 +97,7 @@ public final class QuestNet {
         });
     }
 
+    /** A journal button. Everything is checked again here; the client only asks. */
     public static void onAction(ServerPlayer player, JournalPackets.Action action) {
         if (action.kind() == JournalPackets.ActionKind.REFRESH) {
             JournalSync.markDirty(player);
@@ -120,16 +129,17 @@ public final class QuestNet {
             }
             case ACCEPT -> {
                 if (!JournalCounter.accept(player, quest))
-                    JournalSync.markDirty(player);
+                    JournalSync.markDirty(player);      // the page was behind the times
             }
             case DELIVER -> {
                 if (!JournalCounter.deliver(player, quest))
                     JournalSync.markDirty(player);
             }
-            case REFRESH -> { }
+            case REFRESH -> { }     // answered above
         }
     }
 
+    /** The toast for a quest the player accepted or completed. */
     public static void toast(ServerPlayer player, JournalPackets.ToastKind kind, Quest quest) {
         if (!Net.canReceive(player))
             return;
@@ -137,6 +147,7 @@ public final class QuestNet {
                 QuestText.titleKey(quest), quest.title(), QuestStates.isMission(player, quest)));
     }
 
+    /** The location task's short label, using exactly the quest UI's translation keys. */
     public static void taskToast(ServerPlayer player, Quest quest, int index) {
         if (!Net.canReceive(player))
             return;

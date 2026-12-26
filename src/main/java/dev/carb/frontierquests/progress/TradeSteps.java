@@ -22,6 +22,20 @@ import java.util.UUID;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
+/**
+ * How a player goes on in a trade when nothing of it is under way. Over the quests of the trade not taken yet, in this order:
+ * <ol>
+ * <li>somebody offers one now, in front ({@link GiverOffers}): talk to them;</li>
+ * <li>one is on offer but held back: finish the quest that holds it, or talk to the giver who shows another first;</li>
+ * <li>one needs other quests, of any trade: whoever offers the next of those, or the one under way;</li>
+ * <li>the story holds what is left: the lowest chapter that lets a quest out, its requirements counted;</li>
+ * <li>something else holds it (a day, a place, somebody not in town yet): nothing for now;</li>
+ * <li>nothing is left.</li>
+ * </ol>
+ * A quest not taken is never named. Repeating jobs, books of orders, finds ({@code start}), collections, inner steps and
+ * ways closed by a choice are not steps; a repeating job of the story is one until it was done once. Reads only; made
+ * for one look at the journal and thrown away, over the statuses the journal already asked.
+ */
 public final class TradeSteps {
     private final ServerPlayer player;
     private final UUID uuid;
@@ -34,6 +48,7 @@ public final class TradeSteps {
     private final Map<String, OfferLimit.Split<Quest>> offers = new HashMap<>();
     private final Map<Quest, Step> known = new HashMap<>();
 
+    /** {@code statuses}: the status of every quest of the book for the player ({@link QuestStates#status}). */
     public TradeSteps(ServerPlayer player, Map<Quest, QuestStatus> statuses) {
         this.player = player;
         this.uuid = player.getUUID();
@@ -44,6 +59,7 @@ public final class TradeSteps {
         this.town = StoryProgress.reachedByAnyone(prog);
     }
 
+    /** The next step over the quests of one trade. */
     public Step of(List<Quest> quests) {
         List<Quest> offered = new ArrayList<>(), locked = new ArrayList<>();
         for (Quest quest : quests) {
@@ -67,19 +83,24 @@ public final class TradeSteps {
         return statuses.getOrDefault(quest, QuestStatus.LOCKED);
     }
 
+    /** A quest whose being under way means the trade is going on: not a repeating job (unless for the story) nor an order. */
     private boolean underWay(Quest quest) {
         QuestState state = prog.state(uuid, quest.id());
         return !quest.hidden() && !quest.collection() && !quest.acceptedAtBlock()
                 && (!quest.isRepeatable() || state != null && state.mission());
     }
 
+    /** A quest that moves the trade on, once: somebody offers it and it does not repeat, or the story wants it done. */
     private boolean isStep(Quest quest) {
         return QuestAvailability.givenByNpc(quest) && !quest.acceptedAtBlock()
                 && (!quest.isRepeatable() || index.chapterOf(quest.id()) != Story.NO_CHAPTER);
     }
 
+    // --- the way to one quest ---
+
+    /** How to get to a quest not done: {@link Step#DONE} when it is closed for good, so nothing leads to it. */
     private Step way(Quest quest) {
-        Step had = known.putIfAbsent(quest, Step.NOTHING);
+        Step had = known.putIfAbsent(quest, Step.NOTHING);      // a ring of requirements leads nowhere
         if (had != null)
             return had;
         Step step = quest.collection() ? collection(quest) : switch (status(quest)) {
@@ -91,15 +112,22 @@ public final class TradeSteps {
         return step;
     }
 
+    /** A quest under way to be finished: an inner step has no page in the journal, so no name to give. */
     private static Step finish(Quest quest) {
         return quest.hidden() ? Step.NOTHING : Step.finish(quest.id());
     }
 
+    /** A collection, or a piece of one: the page that waits for it once the player has opened it, else nothing to say. */
     private Step collection(Quest quest) {
         QuestBook.Album page = book.isAlbumPage(quest) ? book.albumPage(quest) : book.albumWithPiece(quest);
         return page != null && status(page.collector()) == QuestStatus.ACTIVE ? Step.finish(page.collector().id()) : Step.NOTHING;
     }
 
+    /**
+     * Taken at a block: for a mission of the story its giver, as the story part says; for an order of a trade, whoever
+     * keeps the trade and so its book of orders, but for a load of freight
+     * whoever gives it ({@link Trade#names}).
+     */
     private Step atBlock(Quest quest) {
         Trade trade = book.trades().tradeOf(quest.id());
         boolean asked = story.missions().contains(quest.id()) || trade != null && trade.names(quest.id());
@@ -112,11 +140,13 @@ public final class TradeSteps {
         return offers.computeIfAbsent(giver, g -> GiverOffers.split(player.server, prog, uuid, g, this::status));
     }
 
+    /** Whether the one who offers it has it in front. */
     private boolean inFront(Quest quest) {
         String giver = Givers.offeredBy(quest).orElse(null);
         return giver != null && (!GiverOffers.isNewOffer(prog, uuid, quest) || offers(giver).shown().contains(quest));
     }
 
+    /** On offer, in front or held back: by a quest of its mission, by one of its line or of its giver, by another offer. */
     private Step onOffer(Quest quest) {
         String giver = Givers.offeredBy(quest).orElse(null);
         if (giver == null)
@@ -139,9 +169,10 @@ public final class TradeSteps {
             if ((line || counts && (allFull || full && same)) && finish(other).kind() == Kind.FINISH)
                 return finish(other);
         }
-        return offers(giver).shown().isEmpty() ? Step.NOTHING : Step.talk(List.of(giver));
+        return offers(giver).shown().isEmpty() ? Step.NOTHING : Step.talk(List.of(giver));   // another offer comes first
     }
 
+    /** The step of the same mission that comes before this one: under way, or on offer now. */
     private Step missionStep(Quest quest) {
         Mission mission = index.missionOf(quest.id());
         if (mission == null)
@@ -155,6 +186,7 @@ public final class TradeSteps {
         return null;
     }
 
+    /** Not on offer: what holds it, the story and its requirements together. */
     private Step locked(Quest quest) {
         if (QuestAvailability.excluded(prog, uuid, quest))
             return Step.DONE;
@@ -180,6 +212,7 @@ public final class TradeSteps {
         return all(needed);
     }
 
+    /** Adds to {@code out} the ways to the requirements that do not hold: each of them, or with {@code any} the best one. */
     private void requirements(Quest quest, List<QuestBook.Required> list, boolean any, List<Step> out) {
         List<Step> open = new ArrayList<>();
         for (QuestBook.Required needed : list) {
@@ -194,10 +227,13 @@ public final class TradeSteps {
             out.add(best(open));
     }
 
+    // --- putting ways together ---
+
     private static boolean isAction(Step step) {
         return step.kind() == Kind.TALK || step.kind() == Kind.FINISH;
     }
 
+    /** All of them are needed: one closed closes it, the latest chapter holds it, else the first thing that can be done now. */
     private static Step all(List<Step> steps) {
         int chapter = -1;
         Step action = null;
@@ -212,6 +248,7 @@ public final class TradeSteps {
         return chapter >= 0 ? Step.waitFor(chapter) : action != null ? action : Step.NOTHING;
     }
 
+    /** One of them is enough: talk, else finish, else the first chapter, else nothing for now; all closed, {@code DONE}. */
     private static Step best(List<Step> steps) {
         Step best = Step.DONE;
         for (Step step : steps)

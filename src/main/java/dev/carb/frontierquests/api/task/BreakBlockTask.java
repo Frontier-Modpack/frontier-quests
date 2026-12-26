@@ -9,6 +9,10 @@ import dev.carb.frontierquests.api.match.RegistryMatcher;
 import dev.carb.frontierquests.api.quest.Codecs;
 import net.minecraft.world.level.block.Block;
 
+/**
+ * Break blocks (deposit mining counts too).
+ * <p>JSON fields: "block" (block id or #tag), "count" (default 1).
+ */
 public record BreakBlockTask(RegistryMatcher<Block> block, int count) implements TaskDef {
     public static final TaskType<BreakBlockTask> TYPE = new TaskType<>(FrontierQuests.id("break_block"), RecordCodecBuilder.mapCodec(i -> i.group(
             RegistryMatcher.BLOCK.fieldOf("block").forGetter(BreakBlockTask::block),

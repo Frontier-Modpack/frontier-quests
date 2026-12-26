@@ -1,0 +1,79 @@
+{
+  "line": "test_entities",
+  "title": "Entity tests",
+  "giver": "test_rt_npc",
+  "quests": [
+    {
+      "id": "test_entities/cow",
+      "title": "Find the marked cow",
+
+      "tasks": [
+        {
+          "type": "entity_at",
+          "entity": "minecraft:cow",
+          "pos": [0, 64, 0],
+          "radius": 16,
+          "conditions": [{"type": "frontier_quests:tag", "tag": "quest_target"}]
+        }
+      ]
+    },
+    {
+      "id": "test_entities/acceptance",
+      "title": "Accepting a matching entity task",
+
+      "tasks": [
+        {
+          "type": "entity_at",
+          "entity": "minecraft:cow",
+          "pos": [0, 64, 0],
+          "radius": 16,
+          "conditions": [{"type": "frontier_quests:tag", "tag": "accept_target"}]
+        }
+      ]
+    },
+    {
+      "id": "test_entities/mixed_delivery",
+      "title": "Entity, checkmark and delivery",
+
+      "tasks": [
+        {
+          "type": "entity_at",
+          "entity": "minecraft:cow",
+          "pos": [0, 64, 0],
+          "radius": 16,
+          "conditions": [{"type": "frontier_quests:tag", "tag": "mixed_target"}]
+        },
+        {"type": "checkmark"},
+        {"type": "deliver", "item": "minecraft:diamond"}
+      ]
+    },
+    {
+      "id": "test_entities/nether",
+      "title": "Nether entity",
+
+      "tasks": [
+        {
+          "type": "entity_at",
+          "entity": "minecraft:cow",
+          "pos": [0, 64, 0],
+          "radius": 16,
+          "dimension": "minecraft:the_nether",
+          "conditions": [{"type": "frontier_quests:tag", "tag": "nether_target"}]
+        }
+      ]
+    },
+    {
+      "id": "test_entities/team",
+      "title": "Team entity",
+      "tasks": [
+        {
+          "type": "entity_at",
+          "entity": "minecraft:cow",
+          "pos": [0, 64, 0],
+          "radius": 16,
+          "conditions": [{"type": "frontier_quests:tag", "tag": "team_target"}]
+        }
+      ]
+    }
+  ]
+}

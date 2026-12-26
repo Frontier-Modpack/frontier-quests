@@ -16,6 +16,7 @@ import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 
+/** Runtime listeners for player block actions. */
 public final class BlockActionTasks {
     private BlockActionTasks() {}
 
@@ -51,6 +52,8 @@ public final class BlockActionTasks {
         if (event.isCanceled() || !(event.getPlayer() instanceof ServerPlayer player) || player instanceof FakePlayer
                 || !(event.getLevel() instanceof ServerLevel))
             return;
+        // Persistent deposits emit their own event after a yield unit is harvested. Their BreakEvent may be
+        // canceled as part of the block's non-removal behavior, and counting an uncanceled one here would double it.
         if (event.getState().getBlock() instanceof CustomQuestHarvest)
             return;
         QuestRuntime.hit(player, BreakBlockTask.TYPE,

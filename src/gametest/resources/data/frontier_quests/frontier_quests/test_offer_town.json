@@ -1,0 +1,9 @@
+{
+  "line": "test_offer_town",
+  "title": "Test Offer Town",
+  "giver": "test_offer_town_npc",
+  "quests": [
+    { "id": "test_offer_town/town_first", "title": "Town First", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_offer_town/town_together", "title": "Town Together", "together": true, "tasks": [ { "type": "checkmark" } ] }
+  ]
+}

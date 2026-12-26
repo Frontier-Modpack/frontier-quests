@@ -7,12 +7,17 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 
+/**
+ * A box of blocks, corners included. In JSON {@code "from": [x,y,z], "to": [x,y,z]} (any two opposite
+ * corners) or {@code "pos": [x,y,z], "radius": 3}, a cube around a block; always written back as from/to.
+ */
 public record Area(BlockPos min, BlockPos max) {
     private static final MapCodec<Area> FROM_TO = RecordCodecBuilder.mapCodec(i -> i.group(
             BlockPos.CODEC.fieldOf("from").forGetter(Area::min),
             BlockPos.CODEC.fieldOf("to").forGetter(Area::max)
     ).apply(i, Area::of));
 
+    // only read: an Area is always written as from/to, so these getters never run
     private static final MapCodec<Area> POS_RADIUS = RecordCodecBuilder.mapCodec(i -> i.group(
             BlockPos.CODEC.fieldOf("pos").forGetter(Area::min),
             Codec.intRange(0, 512).optionalFieldOf("radius", 3).forGetter(a -> 3)

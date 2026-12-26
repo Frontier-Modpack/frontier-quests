@@ -26,6 +26,12 @@ import dev.carb.frontierquests.api.quest.QuestLine;
 import dev.carb.frontierquests.api.quest.ValidationIssue;
 import dev.carb.frontierquests.api.quest.ValidationReport;
 
+/**
+ * Reads {@code data/<ns>/frontier_quests/<line>.json} on every data reload and publishes a new
+ * {@link QuestBook} (the journals are sent again by the datapack sync that follows a reload). A broken quest is
+ * reported with its file and position and skipped, the rest of its line
+ * and the other files load; a broken line header skips that file.
+ */
 public final class QuestLoader extends SimpleJsonResourceReloadListener {
     public static final String DIRECTORY = "frontier_quests";
 
@@ -45,6 +51,7 @@ public final class QuestLoader extends SimpleJsonResourceReloadListener {
         publish(compose(files, ops));
     }
 
+    /** The files, parsed and validated; nothing is published. */
     public static QuestBook compose(Map<ResourceLocation, JsonElement> files, DynamicOps<JsonElement> ops) {
         List<ValidationIssue> issues = new ArrayList<>();
         List<QuestLine> lines = new ArrayList<>();
@@ -67,6 +74,7 @@ public final class QuestLoader extends SimpleJsonResourceReloadListener {
                 book.lines().size(), report.errors().size(), report.warnings().size());
     }
 
+    /** Parses one file; a quest that fails is left out and reported in {@code issues}. */
     public static Optional<QuestLine> parseLine(ResourceLocation id, JsonElement json, DynamicOps<JsonElement> ops,
                                                 List<ValidationIssue> issues) {
         String file = "file " + id.getNamespace() + ":" + DIRECTORY + "/" + id.getPath() + ".json";
@@ -107,6 +115,7 @@ public final class QuestLoader extends SimpleJsonResourceReloadListener {
         return Optional.of(new QuestLine(id, h.title(), h.giver(), List.copyOf(quests), choices(file, object, ops, issues)));
     }
 
+    /** The {@code choices} of a line, one by one: a broken choice is left out (its quests stay ordinary offers) and reported. */
     private static List<QuestChoice> choices(String file, JsonObject object, DynamicOps<JsonElement> ops,
                                              List<ValidationIssue> issues) {
         JsonElement array = object.get("choices");
@@ -132,6 +141,7 @@ public final class QuestLoader extends SimpleJsonResourceReloadListener {
         return List.copyOf(out);
     }
 
+    /** DFU errors can quote the whole object that failed. */
     private static String shorten(String message) {
         return message.length() <= 400 ? message : message.substring(0, 400) + "...";
     }

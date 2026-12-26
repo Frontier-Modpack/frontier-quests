@@ -8,6 +8,7 @@ import net.neoforged.bus.api.Event;
 import net.neoforged.bus.api.ICancellableEvent;
 import org.jetbrains.annotations.Nullable;
 
+/** A server-side query for extra availability rules. Cancelling keeps an unaccepted quest locked. */
 public final class QuestAvailabilityEvent extends Event implements ICancellableEvent {
     private final MinecraftServer server;
     private final UUID player;

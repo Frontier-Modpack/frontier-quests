@@ -7,6 +7,10 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 
+/**
+ * Travel to a dimension.
+ * <p>JSON fields: "dimension" (id).
+ */
 public record DimensionTask(ResourceKey<Level> dimension) implements PlaceTask {
     public static final TaskType<DimensionTask> TYPE = new TaskType<>(FrontierQuests.id("dimension"), RecordCodecBuilder.mapCodec(i -> i.group(
             Level.RESOURCE_KEY_CODEC.fieldOf("dimension").forGetter(DimensionTask::dimension)

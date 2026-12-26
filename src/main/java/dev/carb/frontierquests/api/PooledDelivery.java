@@ -26,7 +26,9 @@ import dev.carb.frontierquests.api.quest.QuestStatus;
 import dev.carb.frontierquests.api.quest.Task;
 import dev.carb.frontierquests.api.quest.ColonyMember;
 
+/** Server-thread entry points shared by giver deliveries and the town's delivery crates. */
 public final class PooledDelivery {
+    /** {@code madeBySelf}: only the player's made-by-hand credit is taken ({@link FrontierQuestsApi#madeByHand(ServerPlayer, Item)}). */
     public record Need(String questId, int task, ItemMatcher item, long remaining, long target, long progress, boolean madeBySelf) {}
     private PooledDelivery() {}
 
@@ -44,6 +46,13 @@ public final class PooledDelivery {
         return value >= Long.MAX_VALUE ? Long.MAX_VALUE : Math.max(count, (long) value);
     }
 
+    /**
+     * The run of the pool that a player who takes the quest now works on, called just before {@link #activate} when a
+     * state becomes ACTIVE. A quest that repeats pools
+     * each run on its own: once its run was closed (the first completion shares out the pool), the next player who
+     * takes it again opens a fresh pool, so the goods of one run never fill the next. Who is still finishing the closed
+     * run keeps the totals mirrored into his state ({@link #detached}). A quest that does not repeat has a single run.
+     */
     public static int openEdition(MinecraftServer server, Quest quest) {
         if (!has(quest)) return 0;
         QuestProgress data = QuestProgress.get(server);
@@ -56,6 +65,10 @@ public final class PooledDelivery {
         return pool.edition;
     }
 
+    /**
+     * Whether the owner is finishing a run of a repeatable quest whose pool has moved on to the next run: his shared
+     * tasks read the totals mirrored into his state, take no more goods and share out nothing when he closes.
+     */
     public static boolean detached(MinecraftServer server, Quest quest, UUID owner) {
         QuestProgress data = QuestProgress.get(server);
         PoolState pool = data.pools().get(quest.id());
@@ -63,6 +76,11 @@ public final class PooledDelivery {
         return pool != null && state != null && state.poolEdition() != pool.edition;
     }
 
+    /**
+     * Called at the first ACTIVE transition, never from previewing an offered quest, and for every active quest when
+     * a world loads. Each pooled task gets its target once, scaled by the colonists active at that moment; a target
+     * already in the pool is never computed again, so saved pools and their totals stay as they are.
+     */
     public static void activate(MinecraftServer server, Quest quest) {
         if (!has(quest)) return;
         QuestProgress data = QuestProgress.get(server);
@@ -84,6 +102,14 @@ public final class PooledDelivery {
         QuestStates.syncPool(server, quest, pool);
     }
 
+    /**
+     * A task that was personal until now (an old save, or a quest that became pooled) already took goods from each
+     * player: their progress is added to the new pool once, in UUID order, up to its target, and each one is counted
+     * as a contributor for what he really handed over. Done before {@link QuestStates#syncPool} mirrors the total into
+     * the personal states. A player who already completed the quest fills the pool and closes its rewards, unless the
+     * quest repeats: there his completion may belong to an earlier run, and the run under way starts from its own goods.
+     * Only the states of the pool's run count.
+     */
     private static void importPersonal(MinecraftServer server, QuestProgress data, Quest quest, PoolState pool, int task) {
         long target = pool.targets.get(task);
         long base = quest.tasks().get(task).def().target();
@@ -108,6 +134,7 @@ public final class PooledDelivery {
         }
     }
 
+    /** Rebuild after loading a world or changing the quest book. */
     public static void restore(MinecraftServer server) {
         Set<String> active = new LinkedHashSet<>();
         QuestProgress.get(server).forEachActive((owner, id, state) -> active.add(id));
@@ -117,6 +144,7 @@ public final class PooledDelivery {
         }
     }
 
+    /** The target of the pool's current run (the base count while the quest has no pool yet). */
     public static long target(MinecraftServer server, Quest quest, int task) {
         if (!is(quest, task)) return quest.tasks().get(task).def().target();
         PoolState pool = QuestProgress.get(server).pools().get(quest.id());
@@ -124,6 +152,7 @@ public final class PooledDelivery {
                 : pool.targets.getOrDefault(task, quest.tasks().get(task).def().target());
     }
 
+    /** The target this owner works to: the current run's, or the one mirrored into his state if his run was closed. */
     public static long target(MinecraftServer server, UUID owner, Quest quest, int task) {
         if (is(quest, task) && detached(server, quest, owner))
             return QuestProgress.get(server).state(owner, quest.id()).target(task, quest.tasks().get(task).def().target());
@@ -157,16 +186,23 @@ public final class PooledDelivery {
                 && (quest.taskMode() != Quest.TaskMode.ANY || !QuestStates.areTasksDone(player.server, player.getUUID(), quest));
     }
 
+    /** Whether the shared task takes only what each player made with his own hands ({@code made_by_self}). */
     private static boolean madeBySelf(Quest quest, int task) {
         return quest.tasks().get(task).def() instanceof DeliverTask d && d.madeBySelf();
     }
 
+    /**
+     * Consumes exactly the accepted amount. A {@code made_by_self} task takes no more than the player's made-by-hand
+     * credit for the stack's item and uses it up, as the giver's Deliver button does ({@link DeliverTask#take}).
+     * Rejected stacks and excess stay in the caller's hand.
+     */
     public static int deliver(ServerPlayer player, String id, int task, ItemStack stack, int max) {
         Quest quest = Quests.book().quest(id);
         if (quest == null || task < 0 || task >= quest.tasks().size() || !is(quest, task)
                 || !eligible(player, quest, task) || !matcher(quest, task).matches(stack)) return 0;
         long missing = target(player.server, quest, task) - QuestStates.progress(player.server, player.getUUID(), quest, task);
         int amount = (int) Math.min(Math.min(stack.getCount(), Math.max(0, max)), Math.max(0, missing));
+        // made_by_self: each player pours in only what his own hands made, the rest stays with him
         ResourceLocation made = madeBySelf(quest, task) ? BuiltInRegistries.ITEM.getKey(stack.getItem()) : null;
         if (made != null) amount = (int) Math.min(amount, QuestStates.made(player, made));
         if (amount == 0) return 0;
@@ -179,6 +215,7 @@ public final class PooledDelivery {
         return amount;
     }
 
+    /** Records already removed items from QuestItemSources/hand-over stores. */
     public static void credit(ServerPlayer player, Quest quest, int task, long amount) {
         if (amount <= 0 || !is(quest, task) || !eligible(player, quest, task)) return;
         QuestProgress data = QuestProgress.get(player.server);
@@ -198,6 +235,7 @@ public final class PooledDelivery {
         QuestRuntime.settleTogether(player.server);
     }
 
+    /** The three biggest contributors of the run this owner works on; none for a run whose pool moved on. */
     public static List<String> contributors(MinecraftServer server, UUID owner, Quest quest) {
         PoolState pool = QuestProgress.get(server).pools().get(quest.id());
         if (pool == null || detached(server, quest, owner)) return List.of();
@@ -210,6 +248,7 @@ public final class PooledDelivery {
                 .sorted(Comparator.<UUID>comparingLong(contributions::get).reversed().thenComparing(UUID::toString)).toList();
     }
 
+    /** Floor each monetary share; all leftover units go to the largest contributor, UUID breaks ties. */
     public static Map<UUID, Integer> shares(int count, Map<UUID, Long> contributions) {
         List<UUID> ranked = ranked(contributions);
         if (ranked.isEmpty()) return Map.of();
@@ -225,6 +264,10 @@ public final class PooledDelivery {
         return out;
     }
 
+    /**
+     * The first real completion of a run freezes allocations once; late acceptances get only normal quest rewards, and
+     * who closes a run whose pool already moved on shares out nothing (that run was shared out when it closed).
+     */
     public static void completed(MinecraftServer server, Quest quest, UUID owner) {
         if (!has(quest) || detached(server, quest, owner)) return;
         QuestProgress data = QuestProgress.get(server);
@@ -243,12 +286,17 @@ public final class PooledDelivery {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) grantPending(player);
     }
 
+    /**
+     * Items of the {@code frontier_quests:currency} tag (filled by the mod that owns the money) are shared out by
+     * contribution; any other pool reward goes whole to the biggest contributor.
+     */
     public static final TagKey<Item> CURRENCY = TagKey.create(Registries.ITEM, FrontierQuests.id("currency"));
 
     private static boolean isCurrency(ItemReward item) {
         return BuiltInRegistries.ITEM.getHolder(item.item().id()).map(h -> h.is(CURRENCY)).orElse(false);
     }
 
+    /** Also used at login and when a purse gains room; unpaid shares survive disconnects and full purses. */
     private static final Set<UUID> PAYING = new HashSet<>();
 
     public static void grantPending(ServerPlayer player) {

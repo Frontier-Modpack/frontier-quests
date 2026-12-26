@@ -8,14 +8,22 @@ import java.util.Map;
 import java.util.Optional;
 import net.minecraft.world.item.ItemStack;
 
+/**
+ * The open choices among the quests a giver shows: the OFFERED pages of one choice ({@link QuestInfo#choice}), at
+ * least two of them in
+ * the same list, are one offer, a {@link Group}; a single one left is an ordinary offer. Pure: the talk window, the
+ * accept-all of the townsfolk and the game tests read the same groups from the pages the server sent.
+ */
 public final class OfferChoices {
     private OfferChoices() {}
 
+    /** One choice offered as one: its texts and the pages of its answers, in the order of the list. */
     public record Group(ChoiceInfo choice, List<QuestView> answers) {
         public String id() {
             return choice.id();
         }
 
+        /** Whether one of the answers is this quest. */
         public boolean has(String questId) {
             for (QuestView answer : answers)
                 if (answer.id().equals(questId))
@@ -23,6 +31,10 @@ public final class OfferChoices {
             return false;
         }
 
+        /**
+         * The choice drawn as a page: its title, subtitle and description, the icon of the choice (else of the first
+         * answer), the giver of the answers, no tasks and no rewards, OFFERED. Its id is the choice's, never a quest's.
+         */
         public QuestView page() {
             QuestInfo first = answers.get(0).info();
             boolean main = answers.stream().anyMatch(answer -> answer.info().main());
@@ -34,6 +46,7 @@ public final class OfferChoices {
         }
     }
 
+    /** The open choices of a list of pages, in the order their first answer comes. */
     public static List<Group> groups(List<QuestView> views) {
         Map<String, List<QuestView>> byChoice = new LinkedHashMap<>();
         Map<String, ChoiceInfo> infos = new LinkedHashMap<>();
@@ -52,6 +65,7 @@ public final class OfferChoices {
         return out;
     }
 
+    /** The open choice of the list this quest is an answer of, if any. */
     public static Optional<Group> of(List<QuestView> views, String questId) {
         for (Group group : groups(views))
             if (group.has(questId))

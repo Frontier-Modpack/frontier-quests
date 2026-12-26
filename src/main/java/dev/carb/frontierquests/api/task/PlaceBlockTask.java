@@ -15,6 +15,11 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 
+/**
+ * Place blocks. With {@code "pos": [x,y,z]} (and {@code "radius"}, default 3, like {@code location}) only blocks
+ * placed inside that cube of {@code dimension} (default overworld) count.
+ * <p>JSON fields: "block", "count" (default 1), "pos", "radius", "dimension".
+ */
 public record PlaceBlockTask(RegistryMatcher<Block> block, int count, Optional<BlockPos> pos, int radius,
                              ResourceKey<Level> dimension) implements TaskDef {
     public static final TaskType<PlaceBlockTask> TYPE = new TaskType<>(FrontierQuests.id("place_block"), RecordCodecBuilder.mapCodec(i -> i.group(
@@ -35,6 +40,7 @@ public record PlaceBlockTask(RegistryMatcher<Block> block, int count, Optional<B
         return count;
     }
 
+    /** Whether a block placed at this position of this dimension is inside the task's area (always, without a {@code pos}). */
     public boolean contains(ResourceKey<Level> placedIn, BlockPos placedAt) {
         return pos.isEmpty() || dimension.equals(placedIn) && Area.around(pos.get(), radius).contains(placedAt);
     }

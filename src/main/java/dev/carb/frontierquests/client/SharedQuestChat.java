@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 
+/** Local chat links refer only to snapshots received from the server, never to commands. */
 public final class SharedQuestChat {
     private static final String PREFIX = "frontier-share:";
     private static final Map<String, JournalPackets.SharedQuest> LINKS = new LinkedHashMap<>();
@@ -33,7 +34,7 @@ public final class SharedQuestChat {
         if (!description.isEmpty())
             hover.append("\n").append(Component.literal(description.length() > 180
                     ? description.substring(0, 177) + "..." : description).withStyle(ChatFormatting.GRAY));
-        int shown = info.shownTasks(packet.view().dyn());
+        int shown = info.shownTasks(packet.view().dyn());   // what the sender may read: not the tasks kept for their turn
         for (int i = 0; i < Math.min(5, shown); i++) {
             long target = info.tasks().get(i).target();
             long have = packet.view().dyn().status() == dev.carb.frontierquests.api.quest.QuestStatus.COMPLETED

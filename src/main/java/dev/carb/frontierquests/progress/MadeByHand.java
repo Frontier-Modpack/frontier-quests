@@ -10,6 +10,11 @@ import java.util.List;
 import net.minecraft.core.Holder;
 import net.minecraft.world.item.Item;
 
+/**
+ * Which items the made-by-hand credit keeps ({@link OwnerData#made}): only those that a {@code made_by_self} delivery of
+ * the book asks for, so a station that tells of everything it makes (a bench, a board) does not fill the save with
+ * planks and nails. Worked out once per book; the book is swapped whole on a reload.
+ */
 public final class MadeByHand {
     private static QuestBook book;
     private static List<RegistryMatcher<Item>> wanted = List.of();

@@ -1,0 +1,145 @@
+{
+  "line": "test_finds",
+  "title": "Finding quests",
+  "giver": "test_rt_npc",
+  "quests": [
+    {
+      "id": "test_finds/items",
+      "title": "Quest apples",
+      "tasks": [
+        {
+          "type": "item",
+          "item": "minecraft:apple",
+          "count": 2
+        },
+        {
+          "type": "checkmark"
+        }
+      ],
+      "drops": [
+        {
+          "entity": "minecraft:zombie",
+          "item": "minecraft:apple",
+          "count": 2,
+          "chance": 1
+        }
+      ]
+    },
+    {
+      "id": "test_finds/found",
+      "title": "Found quest",
+      "giver": null,
+      "start": [
+        {
+          "type": "kill",
+          "entity": "minecraft:zombie",
+          "chance": 1
+        }
+      ],
+      "tasks": [
+        {
+          "type": "checkmark"
+        }
+      ]
+    },
+    {
+      "id": "test_finds/personal",
+      "title": "Personal find",
+      "giver": null,
+
+      "start": [
+        {
+          "type": "kill",
+          "entity": "minecraft:zombie",
+          "chance": 1
+        }
+      ],
+      "tasks": [
+        {
+          "type": "checkmark"
+        }
+      ]
+    },
+    {
+      "id": "test_finds/never",
+      "title": "Never find",
+      "giver": null,
+      "start": [
+        {
+          "type": "kill",
+          "entity": "minecraft:zombie",
+          "chance": 0
+        }
+      ],
+      "tasks": [
+        {
+          "type": "checkmark"
+        }
+      ]
+    },
+    {
+      "id": "test_finds/location",
+      "title": "Location start",
+      "giver": null,
+      "start": [
+        {
+          "type": "location",
+          "pos": [
+            1234,
+            64,
+            1234
+          ],
+          "radius": 1
+        }
+      ],
+      "tasks": [
+        {
+          "type": "checkmark"
+        }
+      ]
+    },
+    {
+      "id": "test_finds/item_start",
+      "title": "Item start",
+      "giver": null,
+      "start": [
+        {
+          "type": "item",
+          "item": "minecraft:diamond"
+        }
+      ],
+      "tasks": [
+        {
+          "type": "checkmark"
+        }
+      ]
+    },
+    {
+      "id": "test_finds/item_after_prerequisite",
+      "title": "Materials after a prerequisite",
+      "requires": ["test_finds/craft_sequence"],
+      "start": [
+        { "type": "item", "item": "minecraft:emerald" },
+        { "type": "item", "item": "minecraft:gold_ingot" }
+      ],
+      "tasks": [{ "type": "checkmark" }]
+    },
+    {
+      "id": "test_finds/craft_sequence",
+      "title": "Two separate crafts",
+      "task_mode": "sequence",
+      "tasks": [
+        {
+          "type": "craft",
+          "item": "minecraft:stick",
+          "count": 4
+        },
+        {
+          "type": "craft",
+          "item": "minecraft:stick",
+          "count": 4
+        }
+      ]
+    }
+  ]
+}

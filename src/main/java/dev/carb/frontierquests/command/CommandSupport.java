@@ -26,19 +26,28 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
+/**
+ * Helpers shared by the quest commands: permission checks, argument builders, quest suggestions and the
+ * reply/success/failure output. Command results are translation keys ({@code frontier_quests.command.*}).
+ */
 final class CommandSupport {
+    /** Ids that Brigadier reads without quotes. */
     private static final Pattern PLAIN_ID = Pattern.compile("[0-9A-Za-z_.+\\-]+");
 
     private CommandSupport() {}
+
+    // --- permissions and argument builders ---
 
     static boolean isAdmin(CommandSourceStack src) {
         return src.hasPermission(2);
     }
 
+    /** An admin sub-command of {@code /fq}: the root is open because {@code /fq code} is for everybody. */
     static LiteralArgumentBuilder<CommandSourceStack> admin(String name) {
         return Commands.literal(name).requires(CommandSupport::isAdmin);
     }
 
+    /** {@code <player> <quest>} for the admin commands. */
     static RequiredArgumentBuilder<CommandSourceStack, EntitySelector> playerQuest(Command<CommandSourceStack> action) {
         return Commands.argument("player", EntityArgument.player())
                 .then(Commands.argument("quest", StringArgumentType.string())
@@ -46,10 +55,17 @@ final class CommandSupport {
                         .executes(action));
     }
 
+    /** The quest named by the {@code quest} argument, or null when unknown. */
     static Quest quest(CommandContext<CommandSourceStack> ctx) {
         return Quests.book().quest(StringArgumentType.getString(ctx, "quest"));
     }
 
+    // --- suggestions ---
+
+    /**
+     * Suggests quest ids, quoted when they need it ({@code "farmer/seed_hunting"}); the typed text may already
+     * start with a quote.
+     */
     static CompletableFuture<Suggestions> suggestQuests(Iterable<Quest> quests, SuggestionsBuilder b) {
         String typed = b.getRemaining();
         boolean quoted = typed.startsWith("\"");
@@ -60,6 +76,7 @@ final class CommandSupport {
         return b.buildFuture();
     }
 
+    /** The quests the source's player has active (none for the console). */
     static List<Quest> activeFor(CommandSourceStack src) {
         ServerPlayer player = src.getPlayer();
         return player == null ? List.of() : activeFor(player);
@@ -73,6 +90,7 @@ final class CommandSupport {
         return out;
     }
 
+    /** The quests the source's player can share: active, completed, or offered with every task already done. */
     static List<Quest> shareableFor(CommandSourceStack src) {
         ServerPlayer player = src.getPlayer();
         if (player == null)
@@ -88,10 +106,13 @@ final class CommandSupport {
         return out;
     }
 
+    // --- output ---
+
     static void reply(CommandSourceStack src, Component message) {
         src.sendSuccess(() -> message, false);
     }
 
+    /** Success is broadcast to the admins, like the other admin commands of the pack. */
     static int ok(CommandSourceStack src, Component message) {
         src.sendSuccess(() -> message, true);
         return 1;
@@ -102,12 +123,14 @@ final class CommandSupport {
         return 0;
     }
 
+    /** The outcome of a state change: its translated text, success only for OK. */
     static int outcome(CommandSourceStack src, Enum<?> result, Component success) {
         if (result.name().equals("OK"))
             return ok(src, success);
         return fail(src, Component.translatable("frontier_quests.command.result." + result.name().toLowerCase(Locale.ROOT)));
     }
 
+    /** One task of a quest with its progress, as shown by {@code /fq status} and {@code /quests}. */
     static Component taskLine(MinecraftServer server, ServerPlayer player, Quest quest, int index) {
         long target = dev.carb.frontierquests.api.PooledDelivery.target(server, player.getUUID(), quest, index);
         Component name = QuestText.task(quest, index, target).<Component>map(c -> c)

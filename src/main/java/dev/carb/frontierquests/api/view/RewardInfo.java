@@ -6,6 +6,7 @@ import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.ItemStack;
 
+/** A reward as the screens show it: an item (with count) or a line of text. Commands and triggers are not shown. */
 public record RewardInfo(ItemStack stack, Component text) {
     public static final StreamCodec<RegistryFriendlyByteBuf, RewardInfo> CODEC = StreamCodec.composite(
             ItemStack.OPTIONAL_STREAM_CODEC, RewardInfo::stack,

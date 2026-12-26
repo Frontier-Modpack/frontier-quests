@@ -8,6 +8,10 @@ import dev.carb.frontierquests.api.ValidationContext;
 import dev.carb.frontierquests.api.match.ItemMatcher;
 import dev.carb.frontierquests.api.quest.Codecs;
 
+/**
+ * Craft items by hand (machines do not count).
+ * <p>JSON fields: "item" (item matcher), "count" (default 1).
+ */
 public record CraftTask(ItemMatcher item, int count) implements TaskDef {
     public static final TaskType<CraftTask> TYPE = new TaskType<>(FrontierQuests.id("craft"), RecordCodecBuilder.mapCodec(i -> i.group(
             ItemMatcher.CODEC.fieldOf("item").forGetter(CraftTask::item),

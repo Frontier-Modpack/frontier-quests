@@ -12,11 +12,13 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.common.util.FakePlayer;
 
+/** World-state and transaction hooks shared with other mods (regions, trades, checkmarks). */
 public final class WorldActionTasks {
     private static RegionProvider regions = (player, id) -> false;
 
     private WorldActionTasks() {}
 
+    /** Core supplies its saved-region lookup during mod initialization. */
     public static void setRegionProvider(RegionProvider provider) {
         regions = provider == null ? (player, id) -> false : provider;
     }
@@ -25,6 +27,7 @@ public final class WorldActionTasks {
         return regions;
     }
 
+    /** Current value of a region state task. StateTasks reads this on acceptance and its normal state refresh. */
     public static long regionValue(ServerPlayer player, String regionId) {
         return regions.contains(player, regionId) ? 1 : 0;
     }
@@ -34,6 +37,7 @@ public final class WorldActionTasks {
         boolean contains(ServerPlayer player, String regionId);
     }
 
+    /** A successful completed merchant transaction. {@code selling} is from the player's point of view. */
     public static void traded(ServerPlayer player, String shop, ItemStack item, int count, boolean selling) {
         if (player == null || player instanceof FakePlayer || count <= 0 || item.isEmpty())
             return;
@@ -44,6 +48,7 @@ public final class WorldActionTasks {
                 && task.item().matches(item), count);
     }
 
+    /** Processes a journal checkmark after validating the authoritative quest and task state. */
     public static boolean checkmark(ServerPlayer player, String questId, int taskIndex) {
         Quest quest = Quests.book().quest(questId);
         if (quest == null || taskIndex < 0 || taskIndex >= quest.tasks().size()

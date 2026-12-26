@@ -1,0 +1,14 @@
+{
+  "line": "test_requires_any",
+  "title": "Test Requires Any",
+  "giver": "test_any_npc",
+  "quests": [
+    { "id": "test_requires_any/field", "title": "Field", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_requires_any/keys", "title": "Keys", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_requires_any/cheese", "title": "Cheese", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_requires_any/brew", "title": "Brew", "requires": ["test_requires_any/field"],
+      "requires_any": ["test_requires_any/keys", "test_requires_any/cheese"], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_requires_any/either", "title": "Either", "requires_any": ["test_requires_any/keys", "test_requires_any/cheese"],
+      "tasks": [ { "type": "checkmark" } ] }
+  ]
+}

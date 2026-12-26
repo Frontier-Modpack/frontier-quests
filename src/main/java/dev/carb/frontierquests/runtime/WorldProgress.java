@@ -16,22 +16,28 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.Nullable;
 
+/**
+ * Progress pushed from the world rather than from a player's action: counters (global and per player), restoration
+ * groups and building sites. Moves the matching active tasks of every owner, online or not.
+ */
 final class WorldProgress {
     private WorldProgress() {}
 
+    /** See {@link QuestRuntime#setCounter}. */
     static void setCounter(MinecraftServer server, ResourceLocation id, long value) {
         if (!QuestProgress.get(server).setCounter(id, value))
             return;
-        if (Quests.book().variantsRead(id))
+        if (Quests.book().variantsRead(id))   // a description variant may have changed for everybody
             JournalSync.markAll(server);
         moveCounterTasks(server, id, CounterTask.Scope.GLOBAL, null, null, value);
     }
 
+    /** See {@link QuestRuntime#setPlayerCounter}. */
     static void setPlayerCounter(MinecraftServer server, UUID player, ResourceLocation id, long value,
                                  @Nullable ServerPlayer actor) {
         if (!QuestProgress.get(server).setPlayerCounter(player, id, value))
             return;
-        if (Quests.book().variantsRead(id))
+        if (Quests.book().variantsRead(id))   // a description variant of this player may have changed
             JournalSync.markOwner(server, player);
         moveCounterTasks(server, id, CounterTask.Scope.PLAYER, player, actor, value);
     }
@@ -48,6 +54,7 @@ final class WorldProgress {
         }
     }
 
+    /** See {@link QuestRuntime#restoreChanged}. */
     static void restoreChanged(MinecraftServer server, String group, boolean resized) {
         if (resized)
             pagesResized(server);
@@ -57,6 +64,7 @@ final class WorldProgress {
                 Settling.settleOwner(server, entry, null);
     }
 
+    /** See {@link QuestRuntime#restoreGroups}. */
     static Set<String> restoreGroups(ServerPlayer player) {
         ActiveTasks idx = RuntimeIndex.get(player.server);
         if (!idx.has(RestoreTask.TYPE))
@@ -70,6 +78,7 @@ final class WorldProgress {
         return groups;
     }
 
+    /** See {@link QuestRuntime#siteChanged}. */
     static void siteChanged(MinecraftServer server, ResourceLocation site, boolean resized) {
         if (resized)
             pagesResized(server);
@@ -79,6 +88,7 @@ final class WorldProgress {
                 Settling.settleOwner(server, entry, null);
     }
 
+    /** See {@link QuestRuntime#siteGroups}. */
     static Set<ResourceLocation> siteGroups(ServerPlayer player) {
         ActiveTasks idx = RuntimeIndex.get(player.server);
         if (!idx.has(SiteTask.TYPE))
@@ -90,6 +100,7 @@ final class WorldProgress {
         return sites;
     }
 
+    /** A target shown on the pages changed: the cached pages are rebuilt and every journal is looked at again. */
     private static void pagesResized(MinecraftServer server) {
         QuestViews.invalidate();
         JournalSync.markAll(server);

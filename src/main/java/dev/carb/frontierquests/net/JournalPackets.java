@@ -20,9 +20,11 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
+/** The network messages of the quest screens. Protocol version {@link QuestNet#PROTOCOL}. */
 public final class JournalPackets {
     private JournalPackets() {}
 
+    /** A quest's player-specific part, by id. */
     public record DynEntry(String id, QuestDyn dyn) {
         static final StreamCodec<RegistryFriendlyByteBuf, DynEntry> CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, DynEntry::id,
@@ -30,6 +32,16 @@ public final class JournalPackets {
                 DynEntry::new);
     }
 
+    /**
+     * Server → client: the journal, or what changed in it. {@code reset} starts over (login, reload, the quest
+     * book changed): the client forgets everything it had; the journal of a long book arrives in several of
+     * these in a row, only the first with {@code reset}. {@code infos} are pages the client does not have (or
+     * that changed), {@code dyns} the quests whose status, progress or pin changed, {@code removed} quests that
+     * left the journal. {@code pins}, {@code givers} (display names for {@code <npc>} and the left column), {@code skins}
+     * (the givers' skin textures, for their faces),
+     * {@code journalGivers} (the givers with no NPC, whose quests are taken and handed in on the journal) and
+     * {@code refs} (titles for {@code <quest>} links to quests not in the journal) are sent whole when they differ.
+     */
     public record Sync(boolean reset, List<QuestInfo> infos, List<DynEntry> dyns, List<String> removed,
                        Optional<List<String>> pins, Optional<Map<String, Component>> givers,
                        Optional<Map<String, ResourceLocation>> skins, List<QuestRef> refs,
@@ -38,6 +50,7 @@ public final class JournalPackets {
                        Optional<dev.carb.frontierquests.api.view.TradesView> trades,
                        Optional<dev.carb.frontierquests.api.view.HappeningsView> happenings,
                        Optional<dev.carb.frontierquests.api.view.JournalGivers> journalGivers) implements CustomPacketPayload {
+        /** Without the story part, the Album, the trades, the happenings and the givers of the journal (unchanged). */
         public Sync(boolean reset, List<QuestInfo> infos, List<DynEntry> dyns, List<String> removed,
                     Optional<List<String>> pins, Optional<Map<String, Component>> givers,
                     Optional<Map<String, ResourceLocation>> skins, List<QuestRef> refs) {
@@ -82,8 +95,10 @@ public final class JournalPackets {
         }
     }
 
+    /** What a toast announces. */
     public enum ToastKind { ACCEPTED, COMPLETED, FOUND, TASK }
 
+    /** Server → client: a quest or task toast, with the body's full translation key and English fallback. */
     public record Toast(ToastKind kind, ItemStack icon, String textKey, String title, boolean main) implements CustomPacketPayload {
         public static final Type<Toast> TYPE = new Type<>(FrontierQuests.id("toast"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Toast> CODEC = StreamCodec.composite(
@@ -100,6 +115,11 @@ public final class JournalPackets {
         }
     }
 
+    /**
+     * Server → client: "{giver} has work for you". {@code count} quests were offered at once by {@code giver} (id, "" for
+     * none) and {@code giverName} is its name; {@code title}/{@code keyBase}/{@code icon} are those of the first.
+     */
+    /** Who the player is still waiting for at a place everyone must reach; an empty quest id clears it. */
     public record GatherWait(String quest, List<String> names) implements CustomPacketPayload {
         public static final Type<GatherWait> TYPE = new Type<>(FrontierQuests.id("gather_wait"));
         public static final StreamCodec<RegistryFriendlyByteBuf, GatherWait> CODEC = StreamCodec.composite(
@@ -130,6 +150,11 @@ public final class JournalPackets {
         }
     }
 
+    /**
+     * Server → client: the player reached a new chapter of the story: its number and
+     * its title, as a translation key with the English of the story file; shown as the chapter card
+     * ({@code client.ChapterCard}).
+     */
     public record ChapterToast(int number, String key, String title) implements CustomPacketPayload {
         public static final Type<ChapterToast> TYPE = new Type<>(FrontierQuests.id("toast_chapter"));
         public static final StreamCodec<RegistryFriendlyByteBuf, ChapterToast> CODEC = StreamCodec.composite(
@@ -144,6 +169,7 @@ public final class JournalPackets {
         }
     }
 
+    /** Server → client: a read-only snapshot of a quest another player shared in chat. */
     public record SharedQuest(Component sender, QuestView view, Component giverName) implements CustomPacketPayload {
         public static final Type<SharedQuest> TYPE = new Type<>(FrontierQuests.id("shared_quest"));
         public static final StreamCodec<RegistryFriendlyByteBuf, SharedQuest> CODEC = StreamCodec.composite(
@@ -158,8 +184,10 @@ public final class JournalPackets {
         }
     }
 
+    /** What the journal asks the server to do. {@code ACCEPT}, {@code DELIVER}: a quest of a giver with no NPC. {@code REFRESH}, of no quest: it was opened, send what changed (the days of the events). */
     public enum ActionKind { PIN, UNPIN, ABANDON, CHECKMARK, SHARE, REFRESH, ACCEPT, DELIVER }
 
+    /** Client → server: a journal button on a quest. */
     public record Action(ActionKind kind, String quest, int task) implements CustomPacketPayload {
         public static final Type<Action> TYPE = new Type<>(FrontierQuests.id("journal_action"));
         public static final StreamCodec<FriendlyByteBuf, Action> CODEC = StreamCodec.composite(

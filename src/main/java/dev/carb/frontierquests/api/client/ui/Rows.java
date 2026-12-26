@@ -23,15 +23,22 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
+/** The row types of {@link ScrollList}: text, tasks, rewards, headers and the selectable entries of the lists. */
 public final class Rows {
+    /** Height of one text line in a row. */
     public static final int LINE = 10;
+    /** Header gold. */
     public static final int GOLD = 0xFFD8A838;
+    /** Normal text colour. */
     public static final int TEXT = 0xFFE6E0D0;
+    /** Muted text colour. */
     public static final int MUTED = 0xFF8F8878;
+    /** Done green. */
     public static final int GREEN = 0xFF6FD06F;
 
     private Rows() {}
 
+    /** An empty row of this height. */
     public static ScrollList.Row spacer(int height) {
         return new ScrollList.Row() {
             @Override
@@ -44,6 +51,12 @@ public final class Rows {
         };
     }
 
+    // --- text with clickable styles ---
+
+    /**
+     * What a click on a style in a text does: an {@code <item>} opens the recipe viewer (shift: uses), a quest link
+     * goes to {@code onQuest}, anything else is left to the screen (copy, links).
+     */
     static boolean clickStyle(@Nullable Style style, boolean shift, @Nullable Consumer<String> onQuest) {
         if (style == null)
             return false;
@@ -70,6 +83,7 @@ public final class Rows {
         return screen != null && screen.handleComponentClicked(style);
     }
 
+    /** A component wrapped to {@code width}, one row per line, with the tag clicks of {@link #clickStyle}. */
     public static List<ScrollList.Row> wrap(Font font, Component text, int width, int indent, @Nullable Consumer<String> onQuest) {
         List<ScrollList.Row> rows = new ArrayList<>();
         for (FormattedCharSequence line : font.split(text, Math.max(20, width - indent)))
@@ -77,6 +91,7 @@ public final class Rows {
         return rows;
     }
 
+    /** Like {@link #wrap}, with a 9 px sprite before the first line and the following lines hung under the text. */
     public static List<ScrollList.Row> wrapWithSprite(Font font, ResourceLocation sprite, Component text, int width, int indent,
             @Nullable Consumer<String> onQuest) {
         List<ScrollList.Row> rows = wrap(font, text, width, indent + SPRITE_NOTE + 3, onQuest);
@@ -111,8 +126,10 @@ public final class Rows {
         return !any[0];
     }
 
+    /** An item icon to draw over a placeholder glyph of a line: its offset from the start of the line. */
     public record Glyph(int x, ItemStack stack) {}
 
+    /** The icon placeholders of a line ({@link Markup#ICON_FONT}) with the item each stands for; empty for nearly every line. */
     public static List<Glyph> glyphs(Font font, FormattedCharSequence line) {
         boolean[] any = {false};
         line.accept((i, style, cp) -> {
@@ -144,6 +161,7 @@ public final class Rows {
         g.pose().popPose();
     }
 
+    /** An item icon, 9 px, over the placeholder (the text line is 9 px high). */
     public static void drawIcon(GuiGraphics g, ItemStack stack, int x, int y) {
         g.pose().pushPose();
         g.pose().translate(x, y, 0);
@@ -152,21 +170,27 @@ public final class Rows {
         g.pose().popPose();
     }
 
+    // --- tasks ---
+
+    /** A task: a check box, its description (wrapped), the count at the right and an optional grey hint under it. */
     public static ScrollList.Row task(Font font, boolean done, Component label, @Nullable String progress, @Nullable Component hint,
                                       int width, @Nullable Consumer<String> onQuest) {
         return task(font, done, label, ItemStack.EMPTY, progress, hint, width, onQuest);
     }
 
+    /** As above, with the item the task is about drawn small between the check box and the text. */
     public static ScrollList.Row task(Font font, boolean done, Component label, ItemStack icon, @Nullable String progress,
                                       @Nullable Component hint, int width, @Nullable Consumer<String> onQuest) {
         return task(font, done, label, icon, progress, hint, width, onQuest, null);
     }
 
+    /** As above; with {@code onCheck} the check box or the task's text can be clicked to tick the task off. */
     public static ScrollList.Row task(Font font, boolean done, Component label, ItemStack icon, @Nullable String progress,
                                       @Nullable Component hint, int width, @Nullable Consumer<String> onQuest, @Nullable Runnable onCheck) {
         return task(font, done, label, icon, null, progress, hint, width, onQuest, onCheck);
     }
 
+    /** As above; hovering the icon says {@code iconName} (a tag, a creature) instead of showing the item's tooltip. */
     public static ScrollList.Row task(Font font, boolean done, Component label, ItemStack icon, @Nullable Component iconName,
                                       @Nullable String progress, @Nullable Component hint, int width, @Nullable Consumer<String> onQuest,
                                       @Nullable Runnable onCheck) {
@@ -179,6 +203,7 @@ public final class Rows {
 
     static final int TASK_ICON = 11;
 
+    /** A 9x9 box, with a tick when done. Drawn with fills: no glyphs needed. */
     public static void drawCheck(GuiGraphics g, int x, int y, boolean done) {
         g.renderOutline(x, y, 9, 9, done ? GREEN : 0xFF9A8458);
         if (done) {
@@ -188,6 +213,9 @@ public final class Rows {
         }
     }
 
+    // --- rewards ---
+
+    /** Item rewards as a row of icons (with counts, tooltips on hover). */
     public static ScrollList.Row icons(List<ItemStack> stacks) {
         return new ScrollList.Row() {
             @Override
@@ -221,10 +249,14 @@ public final class Rows {
         };
     }
 
+    /** How many 16px icons fit in a column of this width. */
     public static int iconsPerRow(int width) {
         return Math.max(1, (width - 6) / 19);
     }
 
+    // --- headers and entries ---
+
+    /** A section title; with {@code onClick} it toggles (a [+]/[-] in front). */
     public static ScrollList.Row header(Component text, int color, @Nullable Boolean open, @Nullable Runnable onClick) {
         Component shown = open == null ? text : Component.literal(open ? "[-] " : "[+] ").append(text);
         return new ScrollList.Row() {
@@ -249,6 +281,7 @@ public final class Rows {
         };
     }
 
+    /** A section title with a 9 px sign in front of it. */
     public static ScrollList.Row header(ResourceLocation sign, Component text, int color) {
         return new ScrollList.Row() {
             @Override
@@ -265,6 +298,7 @@ public final class Rows {
         };
     }
 
+    /** A clickable line in the colour of the quest links: "» label", underlined and lighter under the pointer, wrapped to the width. */
     public static ScrollList.Row link(Font font, Component label, int width, Runnable onClick) {
         List<FormattedCharSequence> lines = font.split(Component.literal("» ").append(label).withStyle(ChatFormatting.UNDERLINE), Math.max(20, width - 4));
         return new ScrollList.Row() {
@@ -290,15 +324,18 @@ public final class Rows {
         };
     }
 
+    /** A selectable line of a list: a label, an optional badge at the right (a count), a title too long for the row scrolls under the mouse. */
     public static ScrollList.Row entry(Font font, Component label, int color, boolean selected, @Nullable String badge,
                                        @Nullable Component tooltip, int width, Runnable onClick) {
         return entry(font, label, color, selected, badge, tooltip, width, null, onClick);
     }
 
+    /** What is drawn in front of an entry: a skin's face (8x8 with the hat layer), else a small item icon, else nothing. */
     public record Face(@Nullable ResourceLocation skin, ItemStack icon) {}
 
     private static final int FACE = 8, FACE_ROOM = FACE + 3;
 
+    /** As above, with a face in front of the label. */
     public static ScrollList.Row entry(Font font, Component label, int color, boolean selected, @Nullable String badge,
                                        @Nullable Component tooltip, int width, @Nullable Face face, Runnable onClick) {
         return entry(font, label, color, selected, badge, null, tooltip, width, face, 0, onClick);
@@ -306,12 +343,14 @@ public final class Rows {
 
     private static final int SPRITE_BADGE = 9;
 
+    /** A line of a tree: indented, with an optional face, and a badge at the right that is a text or a 9x9 sprite. */
     public static ScrollList.Row treeEntry(Font font, Component label, int color, boolean selected, @Nullable Face face,
                                            @Nullable String badge, @Nullable ResourceLocation badgeSprite,
                                            @Nullable Component tooltip, int width, int indent, Runnable onClick) {
         return entry(font, label, color, selected, badge, badgeSprite, tooltip, width, face, indent, onClick);
     }
 
+    /** The one entry: the badge is a text, or a sprite (the text wins if both are given). */
     private static ScrollList.Row entry(Font font, Component label, int color, boolean selected, @Nullable String badge,
                                         @Nullable ResourceLocation badgeSprite, @Nullable Component tooltip, int width,
                                         @Nullable Face face, int indent, Runnable onClick) {
@@ -323,6 +362,7 @@ public final class Rows {
         FormattedCharSequence line = truncate(font, label, room);
         int overflow = font.width(label) - room;
         return new ScrollList.Row() {
+            /** When the mouse came on the row, for the scrolling of a cut title; 0 while it is away. */
             private long hoverSince;
 
             @Override
@@ -347,6 +387,7 @@ public final class Rows {
                         drawSmallIcon(g, face.icon(), x + 4 + indent, y + 2, FACE);
                 }
                 if (hovered && truncated) {
+                    // A cut title scrolls under the mouse: it waits, slides to its end, waits, comes back.
                     int tx = x + 4 + lead;
                     PoseScissor.enable(g, tx, y, tx + room, y + LINE + 2);
                     g.drawString(f, label.getVisualOrderText(), tx - marquee(overflow, Util.getMillis() - hoverSince), y + 2, color, false);
@@ -369,6 +410,7 @@ public final class Rows {
         };
     }
 
+    /** A line of a tree that wraps instead of being cut, for a sentence to be read whole; the lines hang beside the face. */
     public static ScrollList.Row sentence(Font font, Component label, int color, @Nullable Face face, int width, int indent, Runnable onClick) {
         boolean hasFace = face != null && (face.skin() != null || !face.icon().isEmpty());
         int lead = indent + (hasFace ? FACE_ROOM : 0);
@@ -401,8 +443,10 @@ public final class Rows {
         };
     }
 
+    /** How far a cut title has scrolled, {@code elapsed} ms after it began: a pause at the start, a slide to
+     *  the end at a reading pace, a pause there, and back to the start in one go. */
     private static int marquee(int overflow, long elapsed) {
-        long pause = 900, slide = Math.max(600, overflow * 1000L / 30);
+        long pause = 900, slide = Math.max(600, overflow * 1000L / 30);   // 30 px a second
         long t = elapsed % (2 * pause + slide);
         if (t < pause)
             return 0;
@@ -411,6 +455,7 @@ public final class Rows {
         return overflow;
     }
 
+    /** A name on one line of {@code width} px: one too long for it scrolls by itself, with nothing to point at, at the pace of a cut title. */
     public static void scrolling(GuiGraphics g, Font font, Component text, int x, int y, int width, int color) {
         int overflow = font.width(text) - width;
         if (overflow <= 0) {
@@ -422,6 +467,7 @@ public final class Rows {
         g.disableScissor();
     }
 
+    /** Text fitting a width, with "..." at the end if it was cut. */
     public static FormattedCharSequence truncate(Font font, Component text, int width) {
         if (font.width(text) <= width)
             return text.getVisualOrderText();

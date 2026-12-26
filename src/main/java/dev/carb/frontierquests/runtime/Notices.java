@@ -12,17 +12,22 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 
+/**
+ * The chat lines the engine sends when a quest is accepted or completed, with the toasts that go with them. A quest of
+ * the Album (a collection) has neither: a page turning when a piece is found, nothing when it closes.
+ */
 public final class Notices {
     private Notices() {}
 
+    /** The quest's title, gold for a mission of the story (the main field without a story file). */
     private static Component title(ServerPlayer player, Quest quest) {
         return QuestText.title(quest).withStyle(dev.carb.frontierquests.progress.QuestStates.isMission(player, quest)
                 ? ChatFormatting.GOLD : ChatFormatting.YELLOW);
     }
 
     static void accepted(ServerPlayer player, Quest quest) {
-        if (quest.fixed() || quest.hidden()) return;
-        if (quest.collection()) {
+        if (quest.fixed() || quest.hidden()) return;      // handed over by the game, or never seen: no chat line, no toast
+        if (quest.collection()) {   // a piece or a page of the Album: only the sound of a page, no line, no toast
             player.playNotifySound(SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 0.9f, 1.1f);
             return;
         }
@@ -32,7 +37,7 @@ public final class Notices {
     }
 
     static void completed(ServerPlayer player, Quest quest) {
-        if (quest.fixed() || quest.hidden() || quest.collection()) return;
+        if (quest.fixed() || quest.hidden() || quest.collection()) return;   // the Album says it: the piece fills its place
         player.sendSystemMessage(Component.translatable("frontier_quests.message.completed", title(player, quest)));
         QuestNet.toast(player, JournalPackets.ToastKind.COMPLETED, quest);
     }
@@ -42,6 +47,7 @@ public final class Notices {
         player.sendSystemMessage(Component.translatable("frontier_quests.message.completed_away", title(player, quest)));
     }
 
+    /** A newly reached place: a toast, without adding a chat line. */
     static void locationCompleted(ServerPlayer player, Quest quest, int task) {
         if (quest.hidden()) return;
         QuestNet.taskToast(player, quest, task);

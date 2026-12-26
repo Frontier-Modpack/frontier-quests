@@ -1,0 +1,36 @@
+{
+  "line": "test_variants",
+  "title": "Test Variants",
+  "giver": "test_va_alden",
+  "quests": [
+    { "id": "test_variants/wedding", "title": "The wedding",
+      "description": "Cole will stand by the groom.",
+      "variants": [
+        { "id": "cole_dead", "when": { "counter": "test_va:cole_dead", "scope": "world", "count": 1 },
+          "description": "Cole is gone; somebody else stands by the groom." },
+        { "id": "own_word", "when": { "counter": "test_va:own_word", "scope": "player", "count": 2 },
+          "description": "You gave your word twice." }
+      ],
+      "tasks": [ { "type": "trigger", "id": "test_va:never" } ] },
+
+    { "id": "test_variants/keep_wren_busy", "title": "Keep Wren busy",
+      "tasks": [ { "type": "deliver", "item": "minecraft:cod", "count": 3, "giver": "test_va_wren" },
+                 { "type": "deliver", "item": "minecraft:iron_ingot", "count": 2 } ] },
+    { "id": "test_variants/only_wren", "title": "Only Wren takes it",
+      "tasks": [ { "type": "deliver", "item": "minecraft:salmon", "count": 2, "giver": "test_va_wren" } ] },
+    { "id": "test_variants/wren_first", "title": "Wren first, then Alden", "task_mode": "sequence",
+      "tasks": [ { "type": "deliver", "item": "minecraft:pufferfish", "count": 1, "giver": "test_va_wren" },
+                 { "type": "deliver", "item": "minecraft:gold_ingot", "count": 1 } ] },
+    { "id": "test_variants/letter_by_mail", "title": "A letter by the mail", "task_mode": "sequence",
+      "tasks": [ { "type": "deliver", "item": "minecraft:cod", "count": 1 },
+                 { "type": "deliver", "item": "minecraft:paper", "count": 1, "giver": "test_va_maren", "or_giver": "test_va_alden" },
+                 { "type": "talk", "giver": "test_va_maren", "or_giver": "test_va_alden" } ] },
+    { "id": "test_variants/newcomer_arrives", "title": "A newcomer", "giver": null,
+      "start": [ { "type": "trigger", "id": "test_va:newcomer" } ],
+      "tasks": [ { "type": "trigger", "id": "test_va:never" } ] },
+    { "id": "test_variants/ask_the_newcomer", "title": "Ask the newcomer",
+      "description": "Somebody will come who knows.",
+      "variants": [ { "id": "here", "when": { "quest": "test_variants/newcomer_arrives" }, "description": "Ask the newcomer." } ],
+      "tasks": [ { "type": "trigger", "id": "test_va:never" } ] }
+  ]
+}

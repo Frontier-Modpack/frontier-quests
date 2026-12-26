@@ -37,6 +37,11 @@ import dev.carb.frontierquests.api.reward.UnlockReward;
 import dev.carb.frontierquests.api.reward.XpReward;
 import dev.carb.frontierquests.api.quest.GiveResult;
 
+/**
+ * Gives the rewards of a completed quest to the one player who completed it. A failing reward is logged and
+ * the others still go out. Other mods react to {@code trigger} rewards with {@link #onTrigger}, and to every item
+ * reward with {@link QuestItemRewardEvent}.
+ */
 public final class Rewards {
     private static java.util.function.BiPredicate<ServerPlayer, ItemStack> ITEM_TELLER = (player, stack) -> false;
     private static final Map<ResourceLocation, List<BiConsumer<ServerPlayer, Quest>>> HANDLERS = new HashMap<>();
@@ -44,26 +49,39 @@ public final class Rewards {
 
     private Rewards() {}
 
+    /** Calls the handler (with the player who got the reward and the quest) whenever a {@code trigger} reward with this id is given. */
     public static void onTrigger(ResourceLocation id, BiConsumer<ServerPlayer, Quest> handler) {
         HANDLERS.computeIfAbsent(id, k -> new ArrayList<>()).add(handler);
     }
 
+    /**
+     * Gives every reward of the quest to the player, except the item rewards a {@link RewardHold} gate refuses now and
+     * cannot hand over another way ({@link RewardHold#redirect}). Returns those held back (bit n = reward n; a
+     * reward past the 64th is never held), to be given by {@link #grantHeld}.
+     */
     public static long grant(ServerPlayer player, Quest quest) {
         return grant(player, quest, Map.of());
     }
 
+    /**
+     * As {@link #grant(ServerPlayer, Quest)}, less what the player was already paid for the same quest before it took in
+     * the ones of its chain (item id to count, {@code trigger:<id>} for a trigger: {@link #creditKey}).
+     */
     public static long grant(ServerPlayer player, Quest quest, Map<String, Integer> paid) {
         return grant(player, quest, quest.rewards(), -1L, true, paid);
     }
 
+    /** Gives the held rewards (bit n = reward n) that fit now; returns the ones still held. */
     public static long grantHeld(ServerPlayer player, Quest quest, long held) {
         return grantHeld(player, quest, held, Map.of());
     }
 
+    /** As {@link #grantHeld(ServerPlayer, Quest, long)}, with the same credit {@link #grant(ServerPlayer, Quest, Map)} took off. */
     public static long grantHeld(ServerPlayer player, Quest quest, long held, Map<String, Integer> paid) {
         return grant(player, quest, quest.rewards(), held, false, paid);
     }
 
+    /** The key a reward is credited under in a quest's paid rewards, or null for a kind that is never credited. */
     public static String creditKey(RewardDef reward) {
         if (reward instanceof ItemReward item)
             return item.item().id().toString();
@@ -72,12 +90,18 @@ public final class Rewards {
         return null;
     }
 
+    /**
+     * Gives the {@code on_accept} rewards of the quest (the letter handed over with the quest) to the player who got it.
+     * {@code withItems} false (the same run taken again after an abandon): only what sets the quest going comes again
+     * (triggers, unlocks, quests, commands); items, experience and loot tables were given the first time.
+     */
     public static void grantOnAccept(ServerPlayer player, Quest quest, boolean withItems) {
         List<RewardDef> rewards = withItems ? quest.onAccept()
                 : quest.onAccept().stream().filter(r -> !handsOver(r)).toList();
         grant(player, quest, rewards, -1L, false, Map.of());
     }
 
+    /** A reward that puts something in the player's hands: once per run of a quest when given at acceptance. */
     private static boolean handsOver(RewardDef reward) {
         return reward instanceof ItemReward || reward instanceof XpReward || reward instanceof LootTableReward;
     }
@@ -85,7 +109,7 @@ public final class Rewards {
     private static long grant(ServerPlayer player, Quest quest, List<RewardDef> rewards, long which, boolean signHeld,
                               Map<String, Integer> paid) {
         long held = 0;
-        Map<String, Integer> credit = new HashMap<>(paid);
+        Map<String, Integer> credit = new HashMap<>(paid);      // spent in reward order, held ones included, so a retry agrees
         for (int i = 0; i < rewards.size(); i++) {
             RewardDef reward = credited(rewards.get(i), credit);
             if (reward == null || (i < Long.SIZE && (which & (1L << i)) == 0))
@@ -112,6 +136,7 @@ public final class Rewards {
         return held;
     }
 
+    /** The reward less its credit (spent from {@code credit}); null when the credit covers it all. */
     private static RewardDef credited(RewardDef reward, Map<String, Integer> credit) {
         String key = creditKey(reward);
         Integer left = key == null ? null : credit.get(key);
@@ -125,6 +150,7 @@ public final class Rewards {
         return new ItemReward(((ItemReward) reward).item(), count - used);
     }
 
+    /** The item a task {@code gives} when it is completed: in the inventory, or at the player's feet if it is full. */
     public static void giveTaskItem(ServerPlayer player, Quest quest, Gives gives) {
         ItemStack stack = gives.item().toStack(gives.count());
         if (stack.isEmpty()) {
@@ -135,6 +161,7 @@ public final class Rewards {
         giveStack(player, stack);
     }
 
+    /** True after payment; false leaves this exact share pending until room is available. */
     public static boolean grantPooled(ServerPlayer player, Quest quest, RewardDef reward) {
         if (reward instanceof ItemReward item) {
             ItemStack stack = item.item().toStack(item.count());
@@ -145,6 +172,7 @@ public final class Rewards {
         return true;
     }
 
+    /** A refused reward a gate hands over another way at once (coins beyond the purse into the bank): it counts as given. */
     private static boolean redirected(ServerPlayer player, Quest quest, ItemStack stack) {
         ItemStack given = stack.copy();
         if (!RewardHold.redirect(player, stack))
@@ -197,6 +225,7 @@ public final class Rewards {
                 player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
                         "frontier_quests.reward.unlock", unlock.itemNames()), false);
         } else if (reward instanceof QuestReward next) {
+            // accepted at once, as on a normal accept (the QuestAcceptedEvent does the notice, the pin and on_accept)
             GiveResult result = QuestStates.give(player, next.id());
             if (result == GiveResult.UNKNOWN_QUEST)
                 FrontierQuests.LOGGER.warn("Quest {} gives the quest {}, which does not exist", quest.id(), next.id());
@@ -207,6 +236,7 @@ public final class Rewards {
         }
     }
 
+    /** Runs the handlers of a reward trigger: from a reward, or from a task that fires it when done. */
     public static void fire(ServerPlayer player, Quest quest, ResourceLocation id) {
         List<BiConsumer<ServerPlayer, Quest>> handlers = HANDLERS.get(id);
         if (handlers == null) {
@@ -218,10 +248,12 @@ public final class Rewards {
             handler.accept(player, quest);
     }
 
+    /** Set by another mod that tells some rewards itself (money, for example): true means already told. */
     public static void onItemReward(java.util.function.BiPredicate<ServerPlayer, ItemStack> teller) {
         ITEM_TELLER = teller;
     }
 
+    /** Into the inventory, in stacks; what does not fit is dropped at the player's feet. */
     private static void giveStack(ServerPlayer player, ItemStack stack) {
         ItemStack shown = stack.copy();
         boolean dropped = false;

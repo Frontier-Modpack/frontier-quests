@@ -1,0 +1,14 @@
+{
+  "line": "test_sharing",
+  "title": "Test Sharing",
+  "giver": "test_share_npc",
+  "quests": [
+    {
+      "id": "test_sharing/personal_progress",
+      "title": "Personal Progress",
+
+      "description": "A personal quest with visible progress.",
+      "tasks": [ { "type": "kill", "entity": "minecraft:zombie", "count": 4 } ]
+    }
+  ]
+}

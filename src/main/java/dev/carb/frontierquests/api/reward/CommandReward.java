@@ -8,6 +8,10 @@ import dev.carb.frontierquests.api.RewardType;
 import dev.carb.frontierquests.api.ValidationContext;
 import net.minecraft.util.StringRepresentable;
 
+/**
+ * Runs a command (without the slash), as the console ({@code server}, default) or as the player.
+ * <p>JSON fields: "command" (without the slash), "as" ("server" default, or "player").
+ */
 public record CommandReward(String command, RunAs runAs) implements RewardDef {
     public enum RunAs implements StringRepresentable {
         SERVER("server"), PLAYER("player");

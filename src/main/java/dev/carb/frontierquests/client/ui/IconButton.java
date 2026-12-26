@@ -7,6 +7,11 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
+/**
+ * A small square button with a 12x12 sprite instead of text (sprites from {@code tools/gen_journal_icons.py}).
+ * The message is only for narration: the name goes in the tooltip. {@code selected} draws a gold frame, for
+ * toggles that are on (a pinned quest).
+ */
 public class IconButton extends Button {
     public static final int ICON = 12;
     private ResourceLocation icon;
@@ -32,6 +37,7 @@ public class IconButton extends Button {
             g.renderOutline(getX(), getY(), width, height, Rows.GOLD);
     }
 
+    /** The icon where a button draws its text, dimmed when inactive. */
     @Override
     public void renderString(GuiGraphics g, Font font, int color) {
         float shade = active ? 1f : 0.45f;

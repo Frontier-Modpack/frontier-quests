@@ -19,6 +19,11 @@ import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 
+/**
+ * Reads the trades, {@code data/<ns>/frontier_titles/<id>.json}, on every data reload. A file without {@code quests} is
+ * only a list of titles and is no trade of the journal. Which quest is of which trade is worked out the first time the
+ * book is asked ({@link dev.carb.frontierquests.quest.QuestBook#trades()}), so the order of the loaders does not matter.
+ */
 public final class TradeLoader extends SimpleJsonResourceReloadListener {
     public static final String DIRECTORY = "frontier_titles";
 
@@ -30,7 +35,7 @@ public final class TradeLoader extends SimpleJsonResourceReloadListener {
         bus.addListener(AddReloadListenerEvent.class, e -> e.addListener(new TradeLoader()));
         bus.addListener(ServerStartedEvent.class, e -> logReport());
         bus.addListener(OnDatapackSyncEvent.class, e -> {
-            if (e.getPlayer() == null)
+            if (e.getPlayer() == null)   // a /reload, not a player joining
                 logReport();
         });
     }
