@@ -6,8 +6,10 @@ import dev.carb.frontierquests.api.RewardDef;
 import dev.carb.frontierquests.api.RewardType;
 import dev.carb.frontierquests.api.ValidationContext;
 import dev.carb.frontierquests.api.match.RegistryMatcher;
+import dev.carb.frontierquests.api.text.Markup;
 import java.util.List;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -17,7 +19,7 @@ import net.minecraft.network.chat.MutableComponent;
  * <p>JSON fields: "items" (list of item ids or #tags).
  */
 public record UnlockReward(List<RegistryMatcher<Item>> items) implements RewardDef {
-    /** Names shared by the journal preview and the completion notice. */
+    /** Names shared by the journal preview and the completion notice, each item with its tooltip. */
     public Component itemNames() {
         MutableComponent names = Component.empty();
         for (var matcher : items) {
@@ -29,7 +31,7 @@ public record UnlockReward(List<RegistryMatcher<Item>> items) implements RewardD
                         dev.carb.frontierquests.api.text.Texts.prettify(id.getPath())));
             } else {
                 names.append(BuiltInRegistries.ITEM.getOptional(matcher.id())
-                        .map(Item::getDescription).orElse(Component.literal(matcher.id().toString())));
+                        .map(item -> Markup.itemName(new ItemStack(item), 1)).orElse(Component.literal(matcher.id().toString())));
             }
         }
         return names;

@@ -1,8 +1,15 @@
 # Changelog
 
+## 0.1.1
+
+- New `used_up` field for item tasks: the task stays done when later tasks use the items up
+- Items named by an unlock reward show their tooltip in the journal and in the completion notice
+
+Minecraft 1.21.1, NeoForge.
+
 ## 0.1.0
 
-First public beta release.
+First public beta.
 
 - Quests from datapacks, with chapters, a journal and pinned quests
 - Quests accepted and delivered in the journal, with no NPC or other mod needed
