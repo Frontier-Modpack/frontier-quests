@@ -16,7 +16,7 @@ part shows only when the pack has something for it. Other mods can add more tabs
 | [Collections](#collections) | A quest line whose file is named `collections.json`. |
 | Any other tab | A mod that calls [`JournalTabs.register`](#adding-a-tab). |
 
-The Frontier Rails modpack has two more tabs, Library and Holdings: they are not part of this mod, Frontier Core adds
+The Dustwater modpack has two more tabs, Library and Holdings: they are not part of this mod, Frontier Core adds
 them through `JournalTabs`.
 
 ## Information

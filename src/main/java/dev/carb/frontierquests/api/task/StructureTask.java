@@ -31,6 +31,11 @@ public record StructureTask(RegistryMatcher<Structure> structure) implements Pla
         return TYPE;
     }
 
+    @Override
+    public boolean aboutPlace() {
+        return true;
+    }
+
     /**
      * Reads the references the player's own chunk already holds: a chunk no structure reaches (most of them) costs one
      * look at an empty map.

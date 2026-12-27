@@ -19,6 +19,19 @@ public interface TaskDef {
         return 1;
     }
 
+    /**
+     * Whether the player is told with a toast when this task is done and the quest goes on. False for the tasks that are
+     * about having or handing over items, and for the ones that another notice already tells.
+     */
+    default boolean announced() {
+        return true;
+    }
+
+    /** Whether being somewhere is what the task asks: its toast says "Place found". */
+    default boolean aboutPlace() {
+        return false;
+    }
+
     /** Reports problems in this definition to the validator ({@code /fq validate}). */
     default void validate(ValidationContext ctx) {}
 }

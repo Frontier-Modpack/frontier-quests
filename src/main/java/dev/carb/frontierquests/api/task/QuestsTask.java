@@ -26,6 +26,11 @@ public record QuestsTask(List<String> quests) implements TaskDef {
     }
 
     @Override
+    public boolean announced() {
+        return false;
+    }
+
+    @Override
     public long target() {
         return quests.size();
     }

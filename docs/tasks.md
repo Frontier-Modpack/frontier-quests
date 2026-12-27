@@ -17,6 +17,10 @@ these **common fields**:
 | `pooled` | Whether a delivery of a `together` quest is shared. Default `true` there; see [shared quests](quests.md#shared-quests-together). |
 | `per_colonist` | For a pooled task: how much of `count` is added for each player after the first. Default `0.5`, or `0` when `count` is 1. |
 
+When a task is done and its quest goes on, the player sees a toast with its `hud` or `title`. The `item`, `deliver`,
+`join`, `requirements`, `quests` and `checkmark` tasks stay silent; a task type of another mod can do the same by
+overriding `TaskDef#announced`.
+
 Blocks and entities are written as an id (`minecraft:oak_log`) or a tag (`#minecraft:logs`). Positions are `[x, y, z]`.
 `dimension` is a dimension id, default `minecraft:overworld`. A `count` is a whole number of 1 or more, default 1.
 

@@ -47,6 +47,11 @@ public record LocationTask(BlockPos pos, int radius, ResourceKey<Level> dimensio
         return TYPE;
     }
 
+    @Override
+    public boolean aboutPlace() {
+        return true;
+    }
+
     public Area area() {
         return Area.around(pos, radius);
     }

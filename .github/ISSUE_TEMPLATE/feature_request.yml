@@ -4,7 +4,7 @@ labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
-      value: Frontier Quests is made for the Frontier Rails modpack first, so not every idea will fit. If you need something for your own mod or pack, say what you are building.
+      value: Frontier Quests is made for the Dustwater modpack first, so not every idea will fit. If you need something for your own mod or pack, say what you are building.
   - type: textarea
     id: idea
     attributes:

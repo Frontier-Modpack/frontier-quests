@@ -34,7 +34,7 @@ import org.jetbrains.annotations.Nullable;
  * (it waits for everybody); and the quests of the town ({@code together}, {@code one_at_a_time}) of a chapter that a
  * companion reached and the player not yet (the gate opens them for everybody: they are the town's story).</li>
  * <li><b>Held</b>: the other quests the goals need, which wait for their turn (the step after comes when the one before
- * is done), except those a step under way waits for with a {@code quests} task and its parts ({@code requires
+ * is done), except those a step under way requires or waits for with a {@code quests} task and its parts ({@code requires
  * "<it>@active"}), which are missions with it.</li>
  * <li>The side quests under way that count against {@link SideLimit}.</li>
  * </ul>
@@ -142,13 +142,15 @@ final class StoryOffers {
                     busy = true;
                     underWay.add(id);
                     waited.addAll(waitedFor(quest));
+                    // a requirement added to the quest after the player took it is still to be done
+                    waited.addAll(quest.dependencies());
                 } else if (status == QuestStatus.OFFERED && next == null)
                     next = id;
             }
             if (!busy && next != null)
                 missions.add(next);
             // a step under way that waits for other steps of the mission (a "quests" task: Three Keys waits for the
-            // two keys) does not hold them back: they are offered with it, or the mission would never close
+            // two keys), or that requires them, does not hold them back: they are offered with it, or the mission would never close
             for (String id : waited)
                 if (steps.steps.contains(id) && statuses.of(book.quest(id)) == QuestStatus.OFFERED)
                     missions.add(id);

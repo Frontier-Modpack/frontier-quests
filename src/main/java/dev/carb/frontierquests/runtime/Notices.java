@@ -47,12 +47,6 @@ public final class Notices {
         player.sendSystemMessage(Component.translatable("frontier_quests.message.completed_away", title(player, quest)));
     }
 
-    /** A newly reached place: a toast, without adding a chat line. */
-    static void locationCompleted(ServerPlayer player, Quest quest, int task) {
-        if (quest.hidden()) return;
-        QuestNet.taskToast(player, quest, task);
-    }
-
     public static void item(ServerPlayer player, ItemStack stack, boolean dropped) {
         player.sendSystemMessage(Component.translatable("frontier_quests.message.reward_item", stack.getCount(), stack.getHoverName()));
         if (dropped)

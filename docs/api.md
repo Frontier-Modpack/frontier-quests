@@ -180,6 +180,7 @@ journal shows them.
 | `trigger(player, id)` | Completes `trigger` tasks with this id and gives quests whose `start` names it. |
 | `setCounter`, `counter`, `addPlayerCounter`, `playerCounter` | Global and per-player counters for `counter` tasks. |
 | `status`, `isCompleted`, `complete`, `abandon` | Read or change one player's quest state. |
+| `takeBack` | After an update gave a quest a new requirement: take it back from a player who has it under way with nothing done; it is offered again in its turn. |
 | `setRegionProvider(BiPredicate<ServerPlayer, String>)` | Supplies the regions that `region` tasks ask for. |
 | `setRestoreSource`, `setSiteSource` | Supply the groups and sites that `restore` and `site` tasks count (then call `restoreChanged` / `siteChanged`). |
 | `setDefaultNamespace(ns)` | Namespace for ids written without one in quest content. Call in mod setup. |

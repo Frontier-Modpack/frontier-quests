@@ -25,7 +25,7 @@ import dev.carb.frontierquests.api.quest.AbandonResult;
  */
 public final class QuestNet {
     /** Version of the payloads below; bump it when a payload changes. */
-    public static final String PROTOCOL = "23";
+    public static final String PROTOCOL = "24";
 
     private QuestNet() {}
 
@@ -147,18 +147,19 @@ public final class QuestNet {
                 QuestText.titleKey(quest), quest.title(), QuestStates.isMission(player, quest)));
     }
 
-    /** The location task's short label, using exactly the quest UI's translation keys. */
+    /** A task done while its quest goes on: its short label, with the quest UI's own keys, else the quest's title. */
     public static void taskToast(ServerPlayer player, Quest quest, int index) {
         if (!Net.canReceive(player))
             return;
         var task = quest.tasks().get(index);
         String base = QuestText.base(quest.line(), quest.id());
         String key = task.hud().isPresent() ? QuestText.taskHudKey(base, index)
-                : task.title().isPresent() ? QuestText.taskKey(base, index)
-                : "frontier_quests.task.location";
-        String title = task.hud().or(() -> task.title()).orElse("Go to the marked place");
-        Net.send(player, new JournalPackets.Toast(JournalPackets.ToastKind.TASK,
-                quest.icon().map(spec -> spec.toStack(1)).orElse(net.minecraft.world.item.ItemStack.EMPTY),
+                : task.title().isPresent() ? QuestText.taskKey(base, index) : QuestText.titleKey(quest);
+        String title = task.hud().or(() -> task.title()).orElse(quest.title());
+        var icon = task.icon().filter(spec -> !task.secret()).or(quest::icon);
+        Net.send(player, new JournalPackets.Toast(
+                task.def().aboutPlace() ? JournalPackets.ToastKind.PLACE : JournalPackets.ToastKind.TASK,
+                icon.map(spec -> spec.toStack(1)).orElse(net.minecraft.world.item.ItemStack.EMPTY),
                 key, title, QuestStates.isMission(player, quest)));
     }
 }

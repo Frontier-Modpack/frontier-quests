@@ -247,6 +247,24 @@ final class QuestTransitions {
         return true;
     }
 
+    /** See {@link QuestStates#takeBack}. */
+    static boolean takeBack(MinecraftServer server, UUID owner, String questId) {
+        QuestProgress prog = QuestProgress.get(server);
+        QuestState state = prog.state(owner, questId);
+        Quest quest = Quests.book().quest(questId);
+        if (quest == null || state == null || !state.isActive() || state.completions() > 0)
+            return false;
+        for (int task = 0; task < state.taskCount(); task++)
+            if (state.progress(task) > 0)
+                return false;
+        for (String required : quest.dependencies()) {
+            QuestState before = prog.state(owner, required);
+            if (Quests.book().quest(required) != null && (before == null || !before.isCompleted()))
+                return reset(server, owner, questId);
+        }
+        return false;
+    }
+
     /** {@code completer}: null when the owner is not there to take the rewards (no {@link QuestCompletedEvent}). */
     static CompleteResult complete(MinecraftServer server, UUID owner, @Nullable ServerPlayer completer, Quest quest) {
         QuestProgress prog = QuestProgress.get(server);

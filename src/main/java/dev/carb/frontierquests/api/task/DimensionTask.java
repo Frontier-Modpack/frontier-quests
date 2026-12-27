@@ -22,6 +22,11 @@ public record DimensionTask(ResourceKey<Level> dimension) implements PlaceTask {
     }
 
     @Override
+    public boolean aboutPlace() {
+        return true;
+    }
+
+    @Override
     public boolean holds(ServerPlayer player) {
         return player.level().dimension().equals(dimension);
     }

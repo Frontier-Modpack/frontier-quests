@@ -11,7 +11,7 @@ logoFile="frontier_quests_logo.png"
 authors="Carb"
 displayURL="https://github.com/Frontier-Modpack/frontier-quests"
 description='''
-The quest engine of the Frontier Rails modpack: quests given by townsfolk, accepted and tracked for each player, written as datapack files. Made to be played with the Frontier Rails modpack.
+The quest engine of the Dustwater modpack: quests given by townsfolk, accepted and tracked for each player, written as datapack files. Made to be played with the Dustwater modpack.
 '''
 
 [[dependencies.${mod_id}]]

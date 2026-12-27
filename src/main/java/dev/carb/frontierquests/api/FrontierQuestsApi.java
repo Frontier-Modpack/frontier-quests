@@ -264,6 +264,14 @@ public final class FrontierQuestsApi {
     }
 
     /**
+     * After an update that gave a quest a new requirement: takes it back from a player who has it under way without what it
+     * now requires, if nothing of it is done yet. It is offered again in its turn. False if nothing changed.
+     */
+    public boolean takeBack(MinecraftServer server, UUID player, String questId) {
+        return QuestStates.takeBack(server, player, questId);
+    }
+
+    /**
      * Game days an active quest of the player has stood still: since it was accepted or since a task last moved. -1 if
      * the quest is unknown or not active. Saves from before this was kept start counting on the first read.
      */

@@ -36,6 +36,11 @@ public record ItemTask(ItemMatcher item, int count, Optional<Boolean> consume, b
     }
 
     @Override
+    public boolean announced() {
+        return false;
+    }
+
+    @Override
     public long target() {
         return count;
     }

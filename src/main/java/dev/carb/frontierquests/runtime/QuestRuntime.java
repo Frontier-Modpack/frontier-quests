@@ -77,6 +77,7 @@ public final class QuestRuntime {
                 Logins.welcomeArrivals(e.getServer(), tick);
                 tick(e.getServer(), e.getServer().getPlayerList().getPlayers(), tick);
             }
+            TaskNotices.flush(e.getServer());
         });
         bus.addListener(PlayerEvent.PlayerLoggedInEvent.class, e -> {
             if (e.getEntity() instanceof ServerPlayer player) {
@@ -103,9 +104,13 @@ public final class QuestRuntime {
             QuestItemSources.forgetHandOver();
             dev.carb.frontierquests.api.Givers.clearStandIns();   // the owning mod sets them again at the next start
         });
-        bus.addListener(QuestAcceptedEvent.class, e -> QuestReactions.accepted(e.getPlayer(), e.getQuest(), e.getOwner()));
+        bus.addListener(QuestAcceptedEvent.class, e -> {
+            TaskNotices.accepted(e.getOwner(), e.getQuest());     // before the reactions: they may complete its tasks at once
+            QuestReactions.accepted(e.getPlayer(), e.getQuest(), e.getOwner());
+        });
         bus.addListener(QuestCompletedEvent.class, e -> QuestReactions.completed(e.getCompleter(), e.getQuest(), e.getOwner()));
         bus.addListener(dev.carb.frontierquests.api.event.QuestTaskCompletedEvent.class, e -> {
+            TaskNotices.completed(e);
             if (e.getPlayer() != null) QuestReactions.taskCompleted(e.getPlayer(), e.getQuest());
         });
         // not AdvancementEarnEvent: that one is only for advancements with something to show on the screen
@@ -134,6 +139,7 @@ public final class QuestRuntime {
         PeriodicStep.clear();
         QuestStarts.clear();
         StatTasks.clear();
+        TaskNotices.clear();
     }
 
     /** The {@code advancement} tasks of the player that wait for this one (the quests that start on it: the next step). */

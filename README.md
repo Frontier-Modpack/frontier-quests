@@ -6,7 +6,7 @@ Frontier Quests (`frontier_quests`) is a data-driven quest engine for NeoForge 1
 datapack, every player has their own quests and progress, and other mods can add task, reward and condition types and
 react to quest events through a small public API.
 
-It was built for the Frontier Rails modpack, but it does not depend on any other Frontier mod and it has no game
+It was built for the Dustwater modpack, but it does not depend on any other Frontier mod and it has no game
 content of its own: no quests, no characters, no items besides the Quest Journal. Everything below uses an imaginary
 pack called `examplepack` and vanilla items.
 

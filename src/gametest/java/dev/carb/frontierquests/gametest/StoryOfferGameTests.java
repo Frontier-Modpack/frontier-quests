@@ -246,6 +246,23 @@ public class StoryOfferGameTests {
         helper.succeed();
     }
 
+    /** A step under way that has come to require another, after an update of the quests, does not keep that one from being offered. */
+    @GameTest(template = "empty", batch = OFFERS)
+    public static void aStepUnderWayLetsItsRequirementsOn(GameTestHelper helper) {
+        ServerPlayer p = player(helper, "fq-so-late");
+        QuestStates.give(p, S + "m1_goal", true);
+        helper.assertValueEqual(QuestStates.status(p, S + "m1_goal"), QuestStatus.ACTIVE, "under way without the step before");
+        helper.assertTrue(QuestStates.missionOffers(p).contains(S + "m1_a"), "the step before is offered with it");
+        accept(helper, p, S + "m1_a", AcceptResult.OK, "and can be taken");
+        helper.assertTrue(QuestStates.takeBack(p.server, p.getUUID(), S + "m1_goal"), "nothing done yet: it can be taken back");
+        helper.assertValueEqual(QuestStates.status(p, S + "m1_goal"), QuestStatus.LOCKED, "and waits for what it requires");
+        QuestStates.complete(p, S + "m1_a");
+        done(helper, p, S + "m1_b");
+        accept(helper, p, S + "m1_goal", AcceptResult.OK, "taken again in its turn");
+        helper.assertFalse(QuestStates.takeBack(p.server, p.getUUID(), S + "m1_goal"), "all it requires is done: it stays");
+        helper.succeed();
+    }
+
     /** A quest taken as a mission stays out of the limit after the chapter changes; one left behind is a side quest. */
     @GameTest(template = "empty", batch = OFFERS)
     public static void missionStaysOutOfTheLimit(GameTestHelper helper) {

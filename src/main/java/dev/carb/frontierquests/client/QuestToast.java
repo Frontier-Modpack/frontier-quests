@@ -18,7 +18,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * "Quest accepted" and "Quest completed": the quest's icon and title in the advancement toast's frame. Every toast has
+ * "Quest accepted", "Quest completed" and a task done: the quest's icon and title in the advancement toast's frame. Every toast has
  * the same size, one slot of the toast stack high: the
  * title stays on one line, and a title too long for it scrolls, as in the journal.
  */
@@ -67,6 +67,7 @@ public final class QuestToast implements Toast {
             case COMPLETED -> "frontier_quests.toast.completed";
             case ACCEPTED -> "frontier_quests.toast.accepted";
             case FOUND -> "frontier_quests.toast.found";
+            case PLACE -> "frontier_quests.toast.place";
             case TASK -> "frontier_quests.toast.task";
         }).getString(), TEXT_W);
         Component text = Markup.parse(Texts.translate(source.textKey(), source.title()), ClientJournal.CONTEXT);

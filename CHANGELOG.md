@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.3
+
+- A toast tells when a task is done and the quest goes on, for every task that asks the player to do something (items to have or hand over excluded)
+- A story quest that gets a new requirement in an update no longer blocks its mission for players who already had it under way; `takeBack` in the API returns it to them in its turn
+- The modpack this mod is made for is now called Dustwater
+
+Minecraft 1.21.1, NeoForge.
+
 ## 0.1.2
 
 - Shorter journal, tracker and album texts, in English and Italian

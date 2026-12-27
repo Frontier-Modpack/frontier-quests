@@ -133,12 +133,9 @@ final class PeriodicStep {
             List<String> missing = location.everyone() ? missingFrom(player.server, location, entry.quest(), entry.task()) : List.of();
             if (!missing.isEmpty())
                 waits.put(self, new JournalPackets.GatherWait(entry.quest().id(), missing));
-            else if (QuestStates.addProgress(player.server, entry.owner(), entry.quest(), entry.task(), 1)) {
-                // its "fires" runs inside the progress, as for every task (Task#fires)
-                boolean completed = Settling.settle(player, entry.owner(), entry.quest(), false);
-                if (!completed && QuestStates.isTaskDone(player.server, entry.owner(), entry.quest(), entry.task()))
-                    Notices.locationCompleted(player, entry.quest(), entry.task());
-            }
+            else if (QuestStates.addProgress(player.server, entry.owner(), entry.quest(), entry.task(), 1))
+                // its "fires" runs inside the progress, as for every task (Task#fires), and its toast at the end of the tick
+                Settling.settle(player, entry.owner(), entry.quest(), false);
         });
     }
 

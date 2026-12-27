@@ -96,7 +96,7 @@ public final class JournalPackets {
     }
 
     /** What a toast announces. */
-    public enum ToastKind { ACCEPTED, COMPLETED, FOUND, TASK }
+    public enum ToastKind { ACCEPTED, COMPLETED, FOUND, PLACE, TASK }
 
     /** Server → client: a quest or task toast, with the body's full translation key and English fallback. */
     public record Toast(ToastKind kind, ItemStack icon, String textKey, String title, boolean main) implements CustomPacketPayload {

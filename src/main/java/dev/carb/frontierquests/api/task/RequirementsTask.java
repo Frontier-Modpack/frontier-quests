@@ -19,4 +19,9 @@ public record RequirementsTask() implements TaskDef {
     public TaskType<?> type() {
         return TYPE;
     }
+
+    @Override
+    public boolean announced() {
+        return false;
+    }
 }

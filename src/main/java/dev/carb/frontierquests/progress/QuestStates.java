@@ -324,6 +324,14 @@ public final class QuestStates {
         return QuestTransitions.reset(server, owner, questId);
     }
 
+    /**
+     * Takes back a quest under way that came to require another after the player took it, if nothing of it is done yet: it is
+     * offered again once what it requires is done. False, and nothing changes, in every other case. The player may be offline.
+     */
+    public static boolean takeBack(MinecraftServer server, UUID owner, String questId) {
+        return QuestTransitions.takeBack(server, owner, questId);
+    }
+
     // --- progress ---
 
     /** The progress of a task; 0 if the quest has no state for this owner. */

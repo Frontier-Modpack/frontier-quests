@@ -141,6 +141,11 @@ public record DeliverTask(ItemMatcher item, int count, Optional<Boolean> consume
     }
 
     @Override
+    public boolean announced() {
+        return false;
+    }
+
+    @Override
     public long target() {
         return count;
     }

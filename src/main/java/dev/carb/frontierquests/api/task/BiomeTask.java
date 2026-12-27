@@ -27,6 +27,11 @@ public record BiomeTask(RegistryMatcher<Biome> biome, Optional<ResourceKey<Level
     }
 
     @Override
+    public boolean aboutPlace() {
+        return true;
+    }
+
+    @Override
     public boolean holds(ServerPlayer player) {
         Level level = player.level();
         return dimension.map(level.dimension()::equals).orElse(true) && level.isLoaded(player.blockPosition())

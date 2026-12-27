@@ -20,4 +20,9 @@ public record RegionTask(String id) implements TaskDef {
     public TaskType<?> type() {
         return TYPE;
     }
+
+    @Override
+    public boolean aboutPlace() {
+        return true;
+    }
 }
