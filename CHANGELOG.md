@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2
+
+- Shorter journal, tracker and album texts, in English and Italian
+- The Italian texts always say "missione" for a quest
+
+Minecraft 1.21.1, NeoForge.
+
 ## 0.1.1
 
 - New `used_up` field for item tasks: the task stays done when later tasks use the items up
