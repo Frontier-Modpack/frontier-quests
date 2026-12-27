@@ -241,6 +241,8 @@
   "frontier_quests.configuration.hudScale.tooltip": "Dimensione dell’elenco delle missioni fissate; 1,0 corrisponde alla misura normale",
   "frontier_quests.configuration.hudVisible": "Mostra le missioni fissate",
   "frontier_quests.configuration.hudVisible.tooltip": "Mostra l’elenco delle missioni fissate. Puoi attivarlo o nasconderlo anche con il tasto HUD",
+  "frontier_quests.configuration.hudInContainers": "Elenco delle missioni accanto alle casse",
+  "frontier_quests.configuration.hudInContainers.tooltip": "Mostra le missioni fissate anche accanto alle casse, all’inventario e alle altre schermate con caselle, quando a sinistra c’è posto",
   "frontier_quests.configuration.hudTopOffset": "Distanza dell’elenco dal bordo superiore",
   "frontier_quests.configuration.hudTopOffset.tooltip": "Distanza verticale in pixel dell’interfaccia quando l’elenco è a destra. Con -1 compare sotto la minimappa, se c’è, altrimenti in alto; da 0 in poi imposta la distanza esatta",
   "frontier_quests.configuration.pinEveryQuest": "Fissa ogni missione accettata",

@@ -13,6 +13,7 @@ import dev.carb.frontierquests.api.view.TaskInfo;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import javax.annotation.Nullable;
 import dev.carb.frontierquests.api.text.Markup;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.DeltaTracker;
@@ -20,6 +21,10 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.recipebook.RecipeUpdateListener;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -32,8 +37,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * sequence, the unfinished ones otherwise) in a few words, with the item's icon and how many are still missing. With
  * nothing pinned the first mission under way is pinned
  * ({@link #pinFirstMission}); without one only the heading shows. The HUD key hides the list and leaves the same
- * heading. Hidden while a
- * screen is open, with F1, with F3 (the debug screen) and with the HUD key. The lines are laid out when the journal
+ * heading. Hidden with F1, with F3 (the debug screen), with the HUD key and while a screen is open, except beside the
+ * screens with slots (a chest, the inventory), where it stands at the bottom left if there is room
+ * ({@link #beside}). The lines are laid out when the journal
  * (or the language)
  * changes and only drawn after that, so a frame does no text work beyond drawing.
  */
@@ -47,6 +53,10 @@ public final class QuestHud {
     private static final float ICON_SCALE = 0.8f;
     /** Empty space kept between the last line and the bottom of the screen (GUI pixels). */
     private static final int BOTTOM_MARGIN = 4;
+    /** Beside a screen: the space kept around the list, the height of the recipe viewer's buttons in the corner. */
+    private static final int SIDE_GAP = 4, CORNER_BUTTONS = 26;
+    /** Beside a screen: below this scale the list cannot be read; at most this share of the height, the rest is the viewer's. */
+    private static final float SMALLEST_BESIDE = 0.55f, SHARE_BESIDE = 0.6f;
 
     private static final int ICON = 9;
     /** Height of the "Journal" heading with its keys. */
@@ -106,10 +116,75 @@ public final class QuestHud {
         g.pose().pushPose();
         g.pose().translate(x, y, 0);
         g.pose().scale(scale, scale, 1f);
-        header(g, mc.font, open);
+        header(g, mc.font, open, true);
         if (open)   // the rows that fit between the top edge and the bottom of the screen, in the scaled space
             list(g, mc.font, (g.guiHeight() - BOTTOM_MARGIN - y) / scale);
         g.pose().popPose();
+    }
+
+    /** Where the list stands beside a screen with slots: its corner, its scale and its height before scaling. */
+    private record Place(float x, float y, float scale, int height) {}
+
+    /** Draws the list beside a screen with slots, under its slots and tooltips. */
+    static void renderBeside(GuiGraphics g, AbstractContainerScreen<?> screen) {
+        Place place = beside(screen);
+        if (place == null)
+            return;
+        Font font = Minecraft.getInstance().font;
+        g.pose().pushPose();
+        g.pose().translate(place.x(), place.y(), 0);
+        g.pose().scale(place.scale(), place.scale(), 1f);
+        header(g, font, true, false);      // the keys do nothing while a screen is open
+        list(g, font, place.height());
+        g.pose().popPose();
+    }
+
+    /** The part of an open screen the list takes, or null: a recipe viewer keeps its own lists out of there. */
+    static Rect2i area(Screen open) {
+        if (!(open instanceof AbstractContainerScreen<?> screen))
+            return null;
+        Place place = beside(screen);
+        if (place == null)
+            return null;
+        int left = (int) Math.floor(place.x() - 2 * place.scale()), top = (int) Math.floor(place.y() - place.scale());
+        return new Rect2i(left, top, (int) Math.ceil((WIDTH + 4) * place.scale()) + 1,
+                (int) Math.ceil(place.height() * place.scale()) + 1);
+    }
+
+    /**
+     * Room for the list at the left of a screen, up from the bottom: clear of the screen itself, of what the recipe viewer
+     * knows to stand beside it and of the viewer's buttons in the corner. It is drawn smaller when the room is narrow;
+     * null when it would be too small to read, or when there is nothing to list.
+     */
+    private static Place beside(AbstractContainerScreen<?> screen) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || !QuestsConfig.HUD_VISIBLE.get() || !QuestsConfig.HUD_IN_CONTAINERS.get())
+            return null;
+        if (screen instanceof RecipeUpdateListener book && book.getRecipeBookComponent().isVisible())
+            return null;
+        refresh(mc);
+        if (blocks.isEmpty())
+            return null;
+        float wanted = QuestsConfig.HUD_SCALE.get().floatValue() * ScaledScreen.factor(QuestsConfig.hudTextSize());
+        float scale = Math.min(wanted, (screen.getGuiLeft() - 2 * SIDE_GAP) / (float) (WIDTH + 4));
+        if (scale < SMALLEST_BESIDE)
+            return null;
+        int right = (int) Math.ceil(SIDE_GAP + (WIDTH + 4) * scale);
+        int top = SIDE_GAP, bottom = screen.height - CORNER_BUTTONS;
+        for (Rect2i taken : RecipeViewer.get().obstacles(screen)) {
+            int above = taken.getY() - SIDE_GAP, below = taken.getY() + taken.getHeight() + SIDE_GAP;
+            if (taken.getX() >= right || taken.getX() + taken.getWidth() <= 0 || above >= bottom || below <= top)
+                continue;
+            if (bottom - below >= above - top)      // the larger of the two rooms it leaves
+                top = below;
+            else
+                bottom = above;
+        }
+        float room = Math.min(bottom - top, screen.height * SHARE_BESIDE) / scale;
+        int height = list(null, mc.font, room);
+        if (height <= HEADER)
+            return null;
+        return new Place(SIDE_GAP + 2 * scale, bottom - height * scale, scale, height);
     }
 
     /** Lays the lines out again when the journal, the language or what the player carries has changed. */
@@ -143,8 +218,8 @@ public final class QuestHud {
             }
     }
 
-    /** The pinned quests under the heading, as many as fit in {@code fit}. */
-    private static void list(GuiGraphics g, Font font, float fit) {
+    /** The pinned quests under the heading, as many as fit in {@code fit}; returns where they end. Without {@code g} it only measures. */
+    private static int list(@Nullable GuiGraphics g, Font font, float fit) {
         int row = HEADER;
         for (Block block : blocks) {
             int room = (int) Math.floor(fit - row);
@@ -153,20 +228,26 @@ public final class QuestHud {
             // Title, then as many tasks as fit; a block cut short ends the list.
             int shown = Math.max(0, Math.min(block.tasks().size(), (room - TITLE_LINE - 3) / TASK_LINE));
             int height = TITLE_LINE + shown * TASK_LINE + 3;
-            g.fill(-2, row - 1, WIDTH + 2, row + height - 2, 0x66000000);
-            g.pose().pushPose();
-            g.pose().translate(0, row, 0);
-            g.pose().scale(TITLE_SCALE, TITLE_SCALE, 1f);
-            g.drawString(font, block.title(), 0, 0, block.titleColor(), true);
-            g.pose().popPose();
-            int line = row + TITLE_LINE;
-            for (int i = 0; i < shown; i++) {
-                drawTask(g, font, block.tasks().get(i), line);
-                line += TASK_LINE;
-            }
+            if (g != null)
+                drawBlock(g, font, block, row, shown, height);
             row += height;
             if (shown < block.tasks().size())
                 break;
+        }
+        return row;
+    }
+
+    private static void drawBlock(GuiGraphics g, Font font, Block block, int row, int shown, int height) {
+        g.fill(-2, row - 1, WIDTH + 2, row + height - 2, 0x66000000);
+        g.pose().pushPose();
+        g.pose().translate(0, row, 0);
+        g.pose().scale(TITLE_SCALE, TITLE_SCALE, 1f);
+        g.drawString(font, block.title(), 0, 0, block.titleColor(), true);
+        g.pose().popPose();
+        int line = row + TITLE_LINE;
+        for (int i = 0; i < shown; i++) {
+            drawTask(g, font, block.tasks().get(i), line);
+            line += TASK_LINE;
         }
     }
 
@@ -207,12 +288,14 @@ public final class QuestHud {
      * list, as the player has bound them (an unbound key is left out). With the list hidden it stays, the same size and
      * with the same keys in the same place, so the player remembers how to bring it back.
      */
-    private static void header(GuiGraphics g, Font font, boolean open) {
+    private static void header(GuiGraphics g, Font font, boolean open, boolean keys) {
         g.fill(-2, -1, WIDTH + 2, HEADER - 2, 0x99000000);
         g.pose().pushPose();
         g.pose().scale(TITLE_SCALE, TITLE_SCALE, 1f);
         g.drawString(font, Component.translatable("frontier_quests.hud.header").withStyle(ChatFormatting.BOLD), 0, 0, Rows.GOLD, true);
         g.pose().popPose();
+        if (!keys)
+            return;
         Component hide = Component.translatable("frontier_quests.hud.key.hide");
         Component show = Component.translatable("frontier_quests.hud.key.show");
         float room = Math.max(font.width(hide), font.width(show)) * TASK_SCALE;   // the keys do not move when it is toggled

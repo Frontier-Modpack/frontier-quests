@@ -1,5 +1,8 @@
 package dev.carb.frontierquests.client;
 
+import java.util.List;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
 
@@ -29,6 +32,11 @@ public interface RecipeViewer {
 
     /** Shows what the item is used for. */
     void showUses(ItemStack stack);
+
+    /** What stands beside an open screen besides the pinned quests, as the viewer knows it; nothing without a viewer. */
+    default List<Rect2i> obstacles(Screen screen) {
+        return List.of();
+    }
 
     /** The viewer in use, chosen once. */
     static RecipeViewer get() {

@@ -66,6 +66,11 @@ public final class ClientEvents {
         }
 
         @SubscribeEvent
+        static void besideScreen(net.neoforged.neoforge.client.event.ContainerScreenEvent.Render.Background event) {
+            QuestHud.renderBeside(event.getGuiGraphics(), event.getContainerScreen());
+        }
+
+        @SubscribeEvent
         static void chatClick(net.neoforged.neoforge.client.event.ScreenEvent.MouseButtonPressed.Pre event) {
             SharedQuestChat.click(event);
         }

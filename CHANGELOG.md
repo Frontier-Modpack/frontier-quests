@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4
+
+- The pinned quests stay in sight beside chests, the inventory and other screens with slots; the lists of EMI move out of their way (`hudInContainers`)
+- API: `QuestItems.wanted` tells whether an active quest still asks for an item
+
 ## 0.1.3
 
 - A toast tells when a task is done and the quest goes on, for every task that asks the player to do something (items to have or hand over excluded)

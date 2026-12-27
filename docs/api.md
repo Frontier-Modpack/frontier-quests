@@ -237,6 +237,7 @@ quests.
 | `api.HudLayout` | `rightTop(bottom)`: how far down your minimap reaches, so the pinned list starts below it. |
 | `api.client.JournalTabs` | [Journal tabs](journal.md#adding-a-tab). |
 | `api.client.JournalWheel` | A screen of yours when the player holds the journal key. |
+| `api.client.QuestItems` | `wanted(stack)`: whether an active quest still asks for more of an item than the player carries. |
 | `api.client.HudNotes` | Short notes above the pinned quests. |
 | `api.client.ChapterCards` | `waitWhile(busy)`: delays the chapter card, for example during a cutscene. |
 

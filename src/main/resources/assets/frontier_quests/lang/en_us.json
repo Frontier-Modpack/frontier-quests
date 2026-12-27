@@ -241,6 +241,8 @@
   "frontier_quests.configuration.hudScale.tooltip": "Scale of the pinned quest list; 1.0 is its normal size",
   "frontier_quests.configuration.hudVisible": "Show Pinned Quests",
   "frontier_quests.configuration.hudVisible.tooltip": "Show the pinned quest list. The HUD key also toggles it",
+  "frontier_quests.configuration.hudInContainers": "Quest List beside Chests",
+  "frontier_quests.configuration.hudInContainers.tooltip": "Show the pinned quest list beside chests, the inventory and other screens with slots, when there is room at the left",
   "frontier_quests.configuration.hudTopOffset": "Quest List Top Offset",
   "frontier_quests.configuration.hudTopOffset.tooltip": "Vertical offset in GUI pixels when the list is on the right. -1 places it below the minimap when there is one, otherwise at the top; 0 or more sets the exact offset",
   "frontier_quests.configuration.pinEveryQuest": "Pin Every Accepted Quest",

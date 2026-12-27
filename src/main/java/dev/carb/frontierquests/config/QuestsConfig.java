@@ -28,6 +28,10 @@ public final class QuestsConfig {
     public static final ModConfigSpec.BooleanValue HUD_VISIBLE = CLIENT
             .comment("Show the pinned quests list (the HUD key toggles it).")
             .define("hudVisible", true);
+    public static final ModConfigSpec.BooleanValue HUD_IN_CONTAINERS = CLIENT
+            .comment("Show the pinned quests list beside open chests, the inventory and the other screens with slots too,",
+                    "at the bottom left, wherever there is room for it. The lists of EMI move out of its way.")
+            .define("hudInContainers", true);
     public static final ModConfigSpec.IntValue HUD_TOP_OFFSET = CLIENT
             .comment("Distance from the top of the screen (GUI pixels) of the pinned quests list on the right side.",
                     "-1 = automatic: below the minimap when there is one, otherwise at the top.",

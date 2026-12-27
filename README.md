@@ -251,6 +251,7 @@ NeoForge writes `config/frontier_quests-common.toml` (server) and `config/fronti
 | client | `hudSide` | `LEFT` | `LEFT` or `RIGHT`: the side of the screen for the pinned quests. |
 | client | `hudScale` | `1.0` (0.5 to 2.0) | Size of the pinned list. |
 | client | `hudVisible` | `true` | Show the pinned list (the HUD key toggles it). |
+| client | `hudInContainers` | `true` | Show the pinned list beside chests, the inventory and other screens with slots, when there is room at the left. EMI moves out of its way. |
 | client | `hudTopOffset` | `-1` (-1 to 4096) | Distance from the top (GUI pixels) on the right side. `-1`: automatic, below a minimap if there is one. |
 | client | `pinEveryQuest` | `false` | Pin every accepted quest, not only the main ones. |
 | client | `hudTextSize` | `NORMAL` | Text size of the pinned list: `SMALLEST`, `SMALLER`, `NORMAL`, `BIGGER` or `BIGGEST`. |
