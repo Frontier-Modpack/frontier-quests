@@ -9,6 +9,7 @@ import dev.carb.frontierquests.api.story.Mission;
 import dev.carb.frontierquests.api.task.QuestsTask;
 import dev.carb.frontierquests.quest.QuestBook;
 import dev.carb.frontierquests.quest.Quests;
+import dev.carb.frontierquests.runtime.Together;
 import dev.carb.frontierquests.story.StoryIndex;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -32,7 +33,9 @@ import org.jetbrains.annotations.Nullable;
  * done or under way; the other
  * ways of a choice whose one way is a mission; a {@code together} quest of the story that another player already took
  * (it waits for everybody); and the quests of the town ({@code together}, {@code one_at_a_time}) of a chapter that a
- * companion reached and the player not yet (the gate opens them for everybody: they are the town's story).</li>
+ * companion reached and the player not yet (the gate opens them for everybody: they are the town's story). In a world
+ * where each player follows their own story the last two hold only for the quests that still wait for everybody and for
+ * the {@code one_at_a_time} ones.</li>
  * <li><b>Held</b>: the other quests the goals need, which wait for their turn (the step after comes when the one before
  * is done), except those a step under way requires or waits for with a {@code quests} task and its parts ({@code requires
  * "<it>@active"}), which are missions with it.</li>
@@ -169,10 +172,10 @@ final class StoryOffers {
             held.addAll(steps.steps);
             steps.branches.forEach(held::addAll);
         }
-        // a together quest of the story another player took waits for everybody: it is in front, as a mission
+        // a quest of the story another player took and that waits for everybody is in front, as a mission
         for (String id : held) {
             Quest quest = book.quest(id);
-            if (quest.together() && statuses.of(quest) == QuestStatus.OFFERED && GiverOffers.takenByAnother(prog, player, quest))
+            if (statuses.of(quest) == QuestStatus.OFFERED && GiverOffers.awaited(server, prog, player, quest))
                 missions.add(id);
         }
         // the other ways of a choice whose one way is a mission are offered with it
@@ -187,7 +190,7 @@ final class StoryOffers {
         for (int chapter = reached + 1; chapter <= town; chapter++)
             for (String id : index.questsOf(chapter)) {
                 Quest quest = book.quest(id);
-                if (quest != null && quest.townQuest() && statuses.of(quest) == QuestStatus.OFFERED)
+                if (quest != null && Together.sharesProgress(server, quest) && statuses.of(quest) == QuestStatus.OFFERED)
                     missions.add(id);
             }
         held.removeAll(missions);

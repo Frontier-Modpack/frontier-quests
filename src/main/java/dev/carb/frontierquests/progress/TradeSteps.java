@@ -10,6 +10,7 @@ import dev.carb.frontierquests.api.view.TradesView.Kind;
 import dev.carb.frontierquests.api.view.TradesView.Step;
 import dev.carb.frontierquests.quest.QuestBook;
 import dev.carb.frontierquests.quest.Quests;
+import dev.carb.frontierquests.runtime.Together;
 import dev.carb.frontierquests.story.StoryIndex;
 import dev.carb.frontierquests.trade.Trade;
 import java.util.ArrayList;
@@ -193,16 +194,17 @@ public final class TradeSteps {
         if (quest.oneAtATime() && OneAtATime.closedByOthers(player.server, prog, uuid, quest))
             return OneAtATime.othersWait(player.server, prog, uuid, quest) == QuestStates.NEVER ? Step.DONE : Step.NOTHING;
         List<Step> needed = new ArrayList<>();
+        boolean shared = Together.sharesProgress(player.server, quest);
         if (index.chapterCount() > 0) {
             int from = StoryProgress.opensFrom(index, quest);
             if (from == Story.NO_CHAPTER)
                 return Step.NOTHING;
-            if (from > (quest.townQuest() ? town : reached))
+            if (from > (shared ? town : reached))
                 needed.add(Step.waitFor(from));
         }
         boolean any = quest.requiresMode() == Quest.RequiresMode.ANY;
-        requirements(quest, book.required(quest), any, needed);
-        requirements(quest, book.requiredAny(quest), true, needed);
+        requirements(quest, book.required(quest), any, shared, needed);
+        requirements(quest, book.requiredAny(quest), true, shared, needed);
         for (ResourceLocation change : quest.requiresChange())
             if (!TownChangeState.applied(player.server, change)) {
                 Quest earns = TownChangeState.earnedBy(change).map(book::quest).orElse(null);
@@ -213,10 +215,10 @@ public final class TradeSteps {
     }
 
     /** Adds to {@code out} the ways to the requirements that do not hold: each of them, or with {@code any} the best one. */
-    private void requirements(Quest quest, List<QuestBook.Required> list, boolean any, List<Step> out) {
+    private void requirements(Quest quest, List<QuestBook.Required> list, boolean any, boolean shared, List<Step> out) {
         List<Step> open = new ArrayList<>();
         for (QuestBook.Required needed : list) {
-            if (!QuestAvailability.requirementHolds(prog, uuid, quest, needed))
+            if (!QuestAvailability.requirementHolds(prog, uuid, quest, needed, shared))
                 open.add(needed.quest() == null || status(needed.quest()) == QuestStatus.COMPLETED ? Step.NOTHING : way(needed.quest()));
             else if (any)
                 return;

@@ -5,6 +5,9 @@ import dev.carb.frontierquests.api.FrontierQuestsApi;
 import dev.carb.frontierquests.progress.QuestStates;
 import dev.carb.frontierquests.runtime.Colony;
 import dev.carb.frontierquests.api.quest.QuestStatus;
+import java.util.List;
+import net.minecraft.gametest.framework.BeforeBatch;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
@@ -20,6 +23,23 @@ import dev.carb.frontierquests.api.quest.ColonyMember;
 public class TogetherGameTests {
     private static final String Q = "test_runtime/together_q";
     private static final ResourceLocation GO = ResourceLocation.parse("test_rt:together");
+
+    @BeforeBatch(batch = "frontier_quests_together")
+    public static void nobodyElse(ServerLevel level) {
+        emptyColony(level);
+    }
+
+    /**
+     * Takes off the server and the roster everybody an earlier batch left behind, online or not: they would count as
+     * members. Batches run one after the other, so nobody else needs them.
+     */
+    static void emptyColony(ServerLevel level) {
+        var server = level.getServer();
+        for (ServerPlayer left : List.copyOf(server.getPlayerList().getPlayers()))
+            server.getPlayerList().remove(left);
+        for (ColonyMember member : Colony.members(server))
+            Colony.remove(server, member.id());
+    }
 
     /** Its own batch: the mock players of other tests online would be on board or not, and hold this one back. */
     @GameTest(template = "empty", batch = "frontier_quests_together")

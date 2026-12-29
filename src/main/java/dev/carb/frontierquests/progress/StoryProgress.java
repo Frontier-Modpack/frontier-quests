@@ -8,6 +8,7 @@ import dev.carb.frontierquests.api.story.Chapter;
 import dev.carb.frontierquests.api.story.Story;
 import dev.carb.frontierquests.quest.QuestBook;
 import dev.carb.frontierquests.quest.Quests;
+import dev.carb.frontierquests.runtime.Together;
 import dev.carb.frontierquests.story.StoryIndex;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -43,7 +44,8 @@ import org.jetbrains.annotations.Nullable;
  * {@code requires_any} that a quest of a chapter reached needs ({@link StoryIndex#neededFrom}) is never closed by its
  * giver. A quest outside the missions with a {@code chapter} field ({@link StoryIndex#sideChapterOf}) is closed until
  * that chapter is reached (by anybody for a quest of the town), on top of its giver's rule; a branch needed by a
- * chapter reached stays open all the same. Quests that nobody offers (found, started by themselves, hidden, fixed)
+ * chapter reached stays open all the same. In a world where each player follows their own story the chapter of a
+ * {@code together} quest is the player's too ({@link Together#sharesProgress}). Quests that nobody offers (found, started by themselves, hidden, fixed)
  * only follow the chapter rule. Quests
  * already taken are never touched: the gate only reads availability.</li>
  * </ul>
@@ -106,6 +108,18 @@ public final class StoryProgress {
             REACHED.put(player, cached);
         }
         return cached;
+    }
+
+    /**
+     * Whether the quest belongs to a chapter the player has not reached yet (its mission's, or its {@code chapter}
+     * field). False without a story and for a quest of no chapter.
+     */
+    public static boolean aheadOf(QuestProgress prog, UUID player, Quest quest) {
+        StoryIndex index = Quests.book().story();
+        int chapter = index.chapterOf(quest.id());
+        if (chapter == Story.NO_CHAPTER)
+            chapter = index.sideChapterOf(quest.id());
+        return chapter != Story.NO_CHAPTER && reached(prog, player) < chapter;
     }
 
     /** The highest chapter reached by any stored player, online or not (the quests of the town follow it). */
@@ -195,12 +209,15 @@ public final class StoryProgress {
 
     // --- the gate ---
 
-    /** The chapter gate on one quest for one player (see the class comment). True when the story is empty. */
-    static boolean open(QuestProgress prog, UUID player, Quest quest) {
+    /**
+     * The chapter gate on one quest for one player (see the class comment). True when the story is empty. {@code shared}:
+     * the chapter reached by anybody counts ({@link Together#sharesProgress}).
+     */
+    static boolean open(QuestProgress prog, UUID player, Quest quest, boolean shared) {
         StoryIndex index = Quests.book().story();
         if (index.chapterCount() == 0)
             return true;
-        return openAt(index, quest, quest.townQuest() ? reachedByAnyone(prog) : reached(prog, player));
+        return openAt(index, quest, shared ? reachedByAnyone(prog) : reached(prog, player));
     }
 
     /**
@@ -235,7 +252,7 @@ public final class StoryProgress {
     /**
      * Whether a quest taken now is a mission of the story: in the chapter reached, or still needed by one of its goals
      * (a quest left behind in a chapter passed, a branch of a {@code requires_any}), or a quest of the town of a chapter a
-     * companion reached ({@link StoryOffers}: it is offered as a mission too). Past the last chapter written, a
+     * companion reached ({@link StoryOffers}: it is offered as a mission too, or joined from the journal). Past the last chapter written, a
      * {@code main} quest. Saved with the quest ({@link QuestState#mission}), it stays a mission after the chapter changes.
      */
     static boolean takenAsMission(QuestProgress prog, UUID player, Quest quest) {
@@ -443,7 +460,7 @@ public final class StoryProgress {
             for (int chapter = Math.max(from, own) + 1; chapter <= to && chapter < index.chapterCount(); chapter++)
                 for (String id : index.questsOf(chapter)) {
                     Quest quest = book.quest(id);
-                    if (quest != null && quest.townQuest() && GiverOffers.offeredNow(player, quest))
+                    if (quest != null && Together.sharesProgress(server, quest) && GiverOffers.offeredNow(player, quest))
                         out.add(new QuestOfferedEvent(player.getUUID(), quest));
                 }
         }

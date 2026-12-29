@@ -10,6 +10,7 @@ import dev.carb.frontierquests.quest.Quests;
 import dev.carb.frontierquests.quest.QuestText;
 import dev.carb.frontierquests.api.text.Texts;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -35,6 +36,9 @@ public final class OfferedToasts {
 
     private static final Map<UUID, Map<String, List<Quest>>> PENDING = new LinkedHashMap<>();
 
+    /** By player, the quests another toast of this tick tells them about. */
+    private static final Map<UUID, Set<String>> REPLACED = new HashMap<>();
+
     private OfferedToasts() {}
 
     /** A quest was offered to this player: queue it if they are online. */
@@ -51,19 +55,35 @@ public final class OfferedToasts {
             list.add(quest);
     }
 
+    /** This player is told of the quest by another toast: the "New quest" toast of this tick leaves it out. */
+    public static void replace(UUID player, Quest quest) {
+        REPLACED.computeIfAbsent(player, k -> new HashSet<>()).add(quest.id());
+    }
+
     /** Hands every player's batches (one per giver, offers in the order they came) to {@code out} and forgets them. */
     public static void drain(BiConsumer<UUID, Batch> out) {
-        if (PENDING.isEmpty())
+        if (PENDING.isEmpty()) {
+            REPLACED.clear();
             return;
+        }
         List<Map.Entry<UUID, Map<String, List<Quest>>>> all = List.copyOf(PENDING.entrySet());
         PENDING.clear();
-        for (var player : all)
-            player.getValue().forEach((giver, quests) -> out.accept(player.getKey(), new Batch(giver, List.copyOf(quests))));
+        Map<UUID, Set<String>> replaced = Map.copyOf(REPLACED);
+        REPLACED.clear();
+        for (var player : all) {
+            Set<String> told = replaced.getOrDefault(player.getKey(), Set.of());
+            player.getValue().forEach((giver, quests) -> {
+                List<Quest> left = quests.stream().filter(quest -> !told.contains(quest.id())).toList();
+                if (!left.isEmpty())
+                    out.accept(player.getKey(), new Batch(giver, left));
+            });
+        }
     }
 
     /** The server stopped: the offers not sent yet are dropped. */
     public static void clear() {
         PENDING.clear();
+        REPLACED.clear();
     }
 
     /** End of tick: sends the toasts. */

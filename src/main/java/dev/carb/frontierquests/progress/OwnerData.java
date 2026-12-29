@@ -59,6 +59,13 @@ public final class OwnerData {
      */
     record Handed(int run, long tasks) {}
 
+    /** The guide quests whose start has come while they could not start yet; kept until they do. */
+    final Set<String> dueGuides = new TreeSet<>();
+
+    public Set<String> dueGuides() {
+        return Collections.unmodifiableSet(dueGuides);
+    }
+
     public Map<String, QuestState> quests() {
         return Collections.unmodifiableMap(quests);
     }
@@ -78,7 +85,8 @@ public final class OwnerData {
 
     boolean isEmpty() {
         return quests.isEmpty() && received.isEmpty() && unlocked.isEmpty() && handed.isEmpty() && made.isEmpty()
-                && chapter.isEmpty() && doneBeforeStory.isEmpty() && earnedAhead.isEmpty();
+                && chapter.isEmpty() && doneBeforeStory.isEmpty() && earnedAhead.isEmpty()
+                && dueGuides.isEmpty();
     }
 
     CompoundTag save(HolderLookup.Provider registries) {
@@ -126,6 +134,11 @@ public final class OwnerData {
             });
             tag.put("earned_ahead", ahead);
         }
+        if (!dueGuides.isEmpty()) {
+            ListTag due = new ListTag();
+            dueGuides.forEach(id -> due.add(StringTag.valueOf(id)));
+            tag.put("due_guides", due);
+        }
         tag.putInt("schema", schema);
         return tag;
     }
@@ -165,6 +178,8 @@ public final class OwnerData {
             counts.getAllKeys().forEach(item -> items.put(item, counts.getInt(item)));
             data.earnedAhead.put(quest, items);
         }
+        for (Tag t : tag.getList("due_guides", Tag.TAG_STRING))      // absent in data saved by older versions
+            data.dueGuides.add(t.getAsString());
         CompoundTag ms = tag.getCompound("made");      // empty in data saved by older versions
         for (String key : ms.getAllKeys()) {
             ResourceLocation id = ResourceLocation.tryParse(key);

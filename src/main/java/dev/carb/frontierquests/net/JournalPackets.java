@@ -96,10 +96,14 @@ public final class JournalPackets {
     }
 
     /** What a toast announces. */
-    public enum ToastKind { ACCEPTED, COMPLETED, FOUND, PLACE, TASK }
+    public enum ToastKind { ACCEPTED, COMPLETED, FOUND, PLACE, TASK, JOIN }
 
-    /** Server → client: a quest or task toast, with the body's full translation key and English fallback. */
-    public record Toast(ToastKind kind, ItemStack icon, String textKey, String title, boolean main) implements CustomPacketPayload {
+    /**
+     * Server → client: a quest or task toast, with the body's full translation key and English fallback.
+     * {@code companion}: for {@link ToastKind#JOIN}, the name of who took the quest; "" otherwise.
+     */
+    public record Toast(ToastKind kind, ItemStack icon, String textKey, String title, boolean main, String companion)
+            implements CustomPacketPayload {
         public static final Type<Toast> TYPE = new Type<>(FrontierQuests.id("toast"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Toast> CODEC = StreamCodec.composite(
                 ByteBufCodecs.idMapper(i -> ToastKind.values()[i], ToastKind::ordinal), Toast::kind,
@@ -107,7 +111,12 @@ public final class JournalPackets {
                 ByteBufCodecs.STRING_UTF8, Toast::textKey,
                 ByteBufCodecs.STRING_UTF8, Toast::title,
                 ByteBufCodecs.BOOL, Toast::main,
+                ByteBufCodecs.STRING_UTF8, Toast::companion,
                 Toast::new);
+
+        public Toast(ToastKind kind, ItemStack icon, String textKey, String title, boolean main) {
+            this(kind, icon, textKey, title, main, "");
+        }
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -184,8 +193,8 @@ public final class JournalPackets {
         }
     }
 
-    /** What the journal asks the server to do. {@code ACCEPT}, {@code DELIVER}: a quest of a giver with no NPC. {@code REFRESH}, of no quest: it was opened, send what changed (the days of the events). */
-    public enum ActionKind { PIN, UNPIN, ABANDON, CHECKMARK, SHARE, REFRESH, ACCEPT, DELIVER }
+    /** What the journal asks the server to do. {@code ACCEPT}, {@code DELIVER}: a quest of a giver with no NPC. {@code GO_AHEAD}: go on without the players a shared quest waits for. {@code REFRESH}, of no quest: it was opened, send what changed (the days of the events). */
+    public enum ActionKind { PIN, UNPIN, ABANDON, CHECKMARK, SHARE, REFRESH, ACCEPT, DELIVER, JOIN, GO_AHEAD }
 
     /** Client → server: a journal button on a quest. */
     public record Action(ActionKind kind, String quest, int task) implements CustomPacketPayload {

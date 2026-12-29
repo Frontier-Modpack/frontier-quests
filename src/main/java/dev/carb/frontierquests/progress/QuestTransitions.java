@@ -12,6 +12,7 @@ import dev.carb.frontierquests.api.quest.CompleteResult;
 import dev.carb.frontierquests.api.quest.GiveResult;
 import dev.carb.frontierquests.api.quest.Quest;
 import dev.carb.frontierquests.quest.Quests;
+import dev.carb.frontierquests.runtime.Together;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -34,14 +35,15 @@ import dev.carb.frontierquests.api.quest.QuestStatus;
 final class QuestTransitions {
     private QuestTransitions() {}
 
-    static AcceptResult accept(ServerPlayer player, String questId) {
+    /** {@code joining}: a companion's shared quest, open through anybody's progress in both modes ({@link Together#sharesProgress}). */
+    static AcceptResult accept(ServerPlayer player, String questId, boolean joining) {
         Quest quest = Quests.book().quest(questId);
         if (quest == null)
             return AcceptResult.UNKNOWN_QUEST;
         MinecraftServer server = player.server;
         QuestProgress prog = QuestProgress.get(server);
         UUID owner = player.getUUID();
-        switch (QuestAvailability.status(server, prog, owner, quest, player)) {
+        switch (QuestAvailability.status(server, prog, owner, quest, player, joining || Together.sharesProgress(server, quest))) {
             case OFFERED -> {
             }
             case ACTIVE -> {
@@ -148,7 +150,20 @@ final class QuestTransitions {
         List<Event> chapters = StoryProgress.afterChange(server, prog, owner, quest, false);
         StateHooks.activated(server, owner, quest);
         StateHooks.changed(server, owner);
+        companionsChanged(server, owner, quest);
         return chapters;
+    }
+
+    /**
+     * A {@code together} quest started or stopped being under way for its owner: the journals of the others are synced
+     * again, since they may now join it from there, or no longer.
+     */
+    private static void companionsChanged(MinecraftServer server, UUID owner, Quest quest) {
+        if (!quest.together())
+            return;
+        for (ServerPlayer other : server.getPlayerList().getPlayers())
+            if (!other.getUUID().equals(owner))
+                StateHooks.changed(server, other.getUUID());
     }
 
     static AbandonResult abandon(ServerPlayer player, String questId) {
@@ -182,6 +197,7 @@ final class QuestTransitions {
         prog.setDirty();
         StateHooks.deactivated(player.server, owner, quest);
         StateHooks.changed(player.server, owner);
+        companionsChanged(player.server, owner, quest);
         NeoForge.EVENT_BUS.post(new QuestProgressClearedEvent(player.server, owner, questId));
         tellOthers(player.server, quest, othersSaw);
         return AbandonResult.OK;
@@ -231,18 +247,22 @@ final class QuestTransitions {
             return false;
         QuestState state = data.quests.get(questId);
         boolean received = data.received.contains(questId);
-        if (state == null && !received)
-            return false;
-        if (state != null && state.isActive()) {
-            Quest quest = Quests.book().quest(questId);
-            if (quest != null)
-                StateHooks.deactivated(server, owner, quest);
+        boolean due = data.dueGuides.remove(questId);      // a moment kept for later is forgotten too
+        if (state == null && !received) {
+            if (due)
+                prog.setDirty();
+            return due;
         }
+        Quest active = state != null && state.isActive() ? Quests.book().quest(questId) : null;
+        if (active != null)
+            StateHooks.deactivated(server, owner, active);
         data.quests.remove(questId);
         data.received.remove(questId);
         data.handed.remove(questId);     // an admin reset forgets what the quest handed over: it comes again
         prog.setDirty();
         StateHooks.changed(server, owner);
+        if (active != null)
+            companionsChanged(server, owner, active);
         NeoForge.EVENT_BUS.post(new QuestProgressClearedEvent(server, owner, questId));
         return true;
     }
@@ -281,7 +301,7 @@ final class QuestTransitions {
         Map<String, OfferEvents.Offer> giverBefore = giver == null ? Map.of()
                 : OfferEvents.offers(GiverOffers.offered(server, prog, owner, completer, giver), owner);
         // a quest of the town that waits for this one may open for the other players too (the town's progress counts)
-        List<Quest> togetherDependents = dependents.stream().filter(Quest::townQuest).toList();
+        List<Quest> togetherDependents = dependents.stream().filter(other -> Together.sharesProgress(server, other)).toList();
         Map<UUID, Map<String, OfferEvents.Offer>> othersBefore = new HashMap<>();
         if (!togetherDependents.isEmpty())
             for (ServerPlayer other : server.getPlayerList().getPlayers())
@@ -309,6 +329,7 @@ final class QuestTransitions {
         }
         StateHooks.deactivated(server, owner, quest);
         StateHooks.changed(server, owner);
+        companionsChanged(server, owner, quest);
         if (completer != null)
             NeoForge.EVENT_BUS.post(new QuestCompletedEvent(completer, quest, owner));
         StoryProgress.post(chapters);

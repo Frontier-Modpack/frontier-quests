@@ -52,7 +52,8 @@ public final class StoryViews {
         // the missions the journal has a page for, in its order: the offers of the givers with no NPC, then those under way
         Set<String> under = new LinkedHashSet<>();
         for (QuestView view : journal)
-            if (view.dyn().mission() && view.dyn().status() == QuestStatus.OFFERED && !view.info().teaser())
+            if (view.dyn().mission() && view.dyn().status() == QuestStatus.OFFERED && !view.info().teaser()
+                    && !view.dyn().joinable())      // one to join has a group of its own
                 under.add(view.id());
         for (QuestView view : journal)
             if (view.dyn().mission() && view.dyn().status() == QuestStatus.ACTIVE && !view.info().teaser())

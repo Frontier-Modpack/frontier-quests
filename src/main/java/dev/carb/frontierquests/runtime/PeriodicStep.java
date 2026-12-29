@@ -87,9 +87,11 @@ final class PeriodicStep {
             QuestStarts.stateStarts(player, ItemTask.TYPE, def -> def instanceof ItemTask item
                     && Delivery.count(player, item.item()) >= item.count());
         }
-        if (tickCount % SWEEP == 0 && !idx.requirementStarts().isEmpty())
-            for (ServerPlayer player : players)
+        if (tickCount % SWEEP == 0 && (!idx.requirementStarts().isEmpty() || !idx.guideStarts().isEmpty()))
+            for (ServerPlayer player : players) {
                 QuestStarts.requirementStarts(player, idx.requirementStarts(), false);
+                GuideQueue.release(player, false);
+            }
         boolean locations = idx.hasLocations();
         boolean items = idx.has(ItemTask.TYPE);
         if (!items) {
@@ -139,11 +141,17 @@ final class PeriodicStep {
         });
     }
 
-    /** The players online not yet in the area, or who have not done the tasks before this one; empty when all are here. */
+    /**
+     * The players online not yet in the area, or who have not done the tasks before this one; empty when all are here. When
+     * each player follows their own story, only those who have the quest under way are waited for, unless the quest waits
+     * for everybody ({@link Together#waits}).
+     */
     private static List<String> missingFrom(MinecraftServer server, LocationTask location, Quest quest, int task) {
         List<String> missing = new ArrayList<>();
+        boolean onlyTakers = Together.separate(server) && !Together.waits(server, quest);
         for (ServerPlayer other : server.getPlayerList().getPlayers())
-            if (!other.isSpectator() && !reached(server, other, location, quest, task))
+            if (!other.isSpectator() && (!onlyTakers || QuestStates.status(other, quest) == QuestStatus.ACTIVE)
+                    && !reached(server, other, location, quest, task))
                 missing.add(other.getGameProfile().getName());
         return missing;
     }

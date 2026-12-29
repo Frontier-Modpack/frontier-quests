@@ -1,6 +1,7 @@
 package dev.carb.frontierquests.runtime;
 
 import dev.carb.frontierquests.config.QuestsConfig;
+import dev.carb.frontierquests.view.QuestViews;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -62,6 +63,7 @@ public final class Colony extends SavedData {
         entry.name = player.getGameProfile().getName();
         entry.lastSeenMillis = now;
         colony.setDirty();
+        membersChanged(player.server);
     }
 
     /** A real player left: the last time they were seen. */
@@ -74,6 +76,11 @@ public final class Colony extends SavedData {
             return;
         entry.lastSeenMillis = System.currentTimeMillis();
         colony.setDirty();
+    }
+
+    /** Which quests the journals offer to join depends on who is active: they are looked at again. */
+    private static void membersChanged(MinecraftServer server) {
+        server.getPlayerList().getPlayers().forEach(QuestViews::markDirty);
     }
 
     // --- asking ---
@@ -125,6 +132,7 @@ public final class Colony extends SavedData {
         if (colony.entries.remove(id) == null)
             return false;
         colony.setDirty();
+        membersChanged(server);
         return true;
     }
 

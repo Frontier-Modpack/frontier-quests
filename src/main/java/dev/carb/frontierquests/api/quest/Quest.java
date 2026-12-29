@@ -92,8 +92,11 @@ public record Quest(String id, String title, String subtitle, String description
     }
 
     /**
-     * Whether the quest belongs to the town rather than to one player ({@code together} or {@code one_at_a_time}): its
-     * requirements and {@code excludes} count anybody's progress.
+     * Whether the quest belongs to the town rather than to one player ({@code together} or {@code one_at_a_time}): a
+     * choice ({@code excludes}) made by anybody holds for everybody, and anybody's progress counts for its requirements
+     * and its chapter. In a world where each player follows their own story ({@link
+     * dev.carb.frontierquests.api.PlayMode#SEPARATE}) the requirements and the chapter of a {@code together} quest are the
+     * player's own.
      */
     public boolean townQuest() {
         return together || oneAtATime;

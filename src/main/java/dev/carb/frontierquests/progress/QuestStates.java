@@ -6,6 +6,7 @@ import dev.carb.frontierquests.api.event.QuestOfferedEvent;
 import dev.carb.frontierquests.api.quest.Quest;
 import dev.carb.frontierquests.quest.Quests;
 import dev.carb.frontierquests.api.quest.Repeat;
+import dev.carb.frontierquests.runtime.Together;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -124,9 +125,11 @@ public final class QuestStates {
      * Whether the requirements (all or any of the required quests completed by the player) hold. For a {@code together}
      * quest the town's progress counts: a requirement is met when any player has met it, so a newcomer, a building or
      * a story of the valley opens for everybody once one of them got there (everybody still has to take it).
+     * Not so in a world where each player follows their own story ({@link Together#sharesProgress}).
      */
     public static boolean requirementsMet(ServerPlayer player, Quest quest) {
-        return QuestAvailability.requirementsMet(player.server, QuestProgress.get(player.server), player.getUUID(), quest, player);
+        return QuestAvailability.requirementsMet(player.server, QuestProgress.get(player.server), player.getUUID(), quest, player,
+                Together.sharesProgress(player.server, quest));
     }
 
     /** Whether the quest was ever completed (a repeat in progress still counts). */
@@ -277,11 +280,28 @@ public final class QuestStates {
         return GiverOffers.active(player, giver);
     }
 
+    /** The offers follow other rules from now on: they are worked out again and every journal online is looked at. */
+    public static void refreshOffers(MinecraftServer server) {
+        StoryProgress.forget();
+        for (ServerPlayer player : server.getPlayerList().getPlayers())
+            StateHooks.changed(server, player.getUUID());
+    }
+
     // --- accept, give, abandon ---
 
     /** Accepts an OFFERED quest: it becomes ACTIVE with zeroed progress. */
     public static AcceptResult accept(ServerPlayer player, String questId) {
-        return QuestTransitions.accept(player, questId);
+        return QuestTransitions.accept(player, questId, false);
+    }
+
+    /** Accepts a shared quest a companion has under way, also for a player whose own progress does not open it yet. */
+    public static AcceptResult join(ServerPlayer player, String questId) {
+        return QuestTransitions.accept(player, questId, true);
+    }
+
+    /** Whether a shared quest a companion has under way is open for the player to join now ({@link #join}). */
+    public static boolean joinableNow(ServerPlayer player, Quest quest) {
+        return GiverOffers.joinableNow(player, quest);
     }
 
     /**
@@ -295,6 +315,15 @@ public final class QuestStates {
 
     public static GiveResult give(ServerPlayer player, String questId) {
         return give(player, questId, false);
+    }
+
+    /** Keeps the moment of a guide quest's start, for when the quest can start ({@link OwnerData#dueGuides}). */
+    public static void rememberDue(MinecraftServer server, UUID owner, String questId) {
+        OwnerRecords.rememberDue(server, owner, questId);
+    }
+
+    public static void forgetDue(MinecraftServer server, UUID owner, String questId) {
+        OwnerRecords.forgetDue(server, owner, questId);
     }
 
     /**

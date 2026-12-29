@@ -1,0 +1,27 @@
+{
+  "line": "test_modes",
+  "title": "Test Modes",
+  "giver": "test_modes_npc",
+  "quests": [
+    { "id": "test_modes/step", "title": "Step",
+      "tasks": [ { "type": "trigger", "id": "test_rt:modes_step" } ] },
+    { "id": "test_modes/next", "title": "Next", "together": true, "requires": [ "test_modes/step" ],
+      "tasks": [ { "type": "trigger", "id": "test_rt:modes_next" } ] },
+    { "id": "test_modes/left", "title": "Left", "together": true, "excludes": [ "test_modes/right" ],
+      "tasks": [ { "type": "trigger", "id": "test_rt:modes_left" } ] },
+    { "id": "test_modes/right", "title": "Right", "together": true, "excludes": [ "test_modes/left" ],
+      "tasks": [ { "type": "trigger", "id": "test_rt:modes_right" } ] },
+    { "id": "test_modes/turn", "title": "Turn", "one_at_a_time": true,
+      "tasks": [ { "type": "trigger", "id": "test_rt:modes_turn" } ] },
+    { "id": "test_modes/after_turn", "title": "After the turn", "together": true, "requires": [ "test_modes/turn" ],
+      "tasks": [ { "type": "trigger", "id": "test_rt:modes_after_turn" } ] },
+    { "id": "test_modes/wheat", "title": "Wheat", "together": true,
+      "tasks": [ { "type": "deliver", "item": "minecraft:wheat", "count": 4, "pooled": true, "per_colonist": 0.5 } ] },
+    { "id": "test_modes/first", "title": "First",
+      "tasks": [ { "type": "trigger", "id": "test_rt:modes_first" } ] },
+    { "id": "test_modes/last", "title": "Last", "together": true,
+      "tasks": [ { "type": "trigger", "id": "test_rt:modes_last" } ] },
+    { "id": "test_modes/last_too", "title": "Last too", "together": true,
+      "tasks": [ { "type": "trigger", "id": "test_rt:modes_last_too" } ] }
+  ]
+}

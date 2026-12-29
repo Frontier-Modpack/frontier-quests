@@ -20,6 +20,8 @@ final class QuestReactions {
         if (!QuestStarts.quiet())
             Notices.accepted(player, quest);
         Pins.autoPin(player, quest);
+        if (quest.guide())
+            GuideQueue.taken(player, quest);
         // before settling: what it hands over may be what an item task asks for. Its items once per run: dropping the
         // quest and taking it again gives them no more
         Rewards.grantOnAccept(player, quest, QuestStates.takeAcceptItems(player.server, owner, quest));
@@ -34,6 +36,7 @@ final class QuestReactions {
             Albums.pieceFound(player, quest);
         if (quest.together())
             Settling.settleTogether(player.server); // the last one on board: the others' copies may go ahead now
+        GuideQueue.release(player, false);
     }
 
     /**
@@ -43,6 +46,7 @@ final class QuestReactions {
      */
     static void taskCompleted(ServerPlayer player, Quest quest) {
         QuestStarts.requirementStarts(player, RuntimeIndex.get(player.server).requirementStarts(quest.id()), false);
+        GuideQueue.release(player, false);
     }
 
     static void completed(ServerPlayer player, Quest quest, UUID owner) {
@@ -58,5 +62,6 @@ final class QuestReactions {
             if (start.quest().requires().contains(quest.id()))
                 QuestStarts.startIfEligible(player, start);
         QuestStarts.requirementStarts(player, RuntimeIndex.get(player.server).requirementStarts(quest.id()), false);
+        GuideQueue.release(player, false);      // this one may have been the unread page
     }
 }

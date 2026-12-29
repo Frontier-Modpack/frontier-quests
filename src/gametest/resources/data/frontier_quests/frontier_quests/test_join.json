@@ -1,0 +1,19 @@
+{
+  "line": "test_join",
+  "title": "Test Join",
+  "giver": "test_join_npc",
+  "quests": [
+    { "id": "test_join/shared", "title": "Shared", "together": true,
+      "tasks": [ { "type": "trigger", "id": "test_rt:join_shared" } ] },
+    { "id": "test_join/either", "title": "Either", "together": true, "excludes": [ "test_join/or" ],
+      "tasks": [ { "type": "trigger", "id": "test_rt:join_either" } ] },
+    { "id": "test_join/or", "title": "Or", "together": true, "excludes": [ "test_join/either" ],
+      "tasks": [ { "type": "trigger", "id": "test_rt:join_or" } ] },
+    { "id": "test_join/personal", "title": "Personal",
+      "tasks": [ { "type": "trigger", "id": "test_rt:join_personal" } ] },
+    { "id": "test_join/step", "title": "Step",
+      "tasks": [ { "type": "trigger", "id": "test_rt:join_step" } ] },
+    { "id": "test_join/ahead", "title": "Ahead", "together": true,
+      "tasks": [ { "type": "trigger", "id": "test_rt:join_ahead" } ] }
+  ]
+}

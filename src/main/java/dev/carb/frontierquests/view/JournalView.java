@@ -5,6 +5,9 @@ import dev.carb.frontierquests.api.Givers;
 import dev.carb.frontierquests.progress.QuestProgress;
 import dev.carb.frontierquests.progress.QuestState;
 import dev.carb.frontierquests.progress.QuestStates;
+import dev.carb.frontierquests.progress.StoryProgress;
+import dev.carb.frontierquests.api.view.QuestDyn;
+import dev.carb.frontierquests.runtime.Joining;
 import dev.carb.frontierquests.api.quest.QuestStatus;
 import dev.carb.frontierquests.api.quest.Quest;
 import dev.carb.frontierquests.quest.QuestBook;
@@ -36,10 +39,10 @@ import dev.carb.frontierquests.api.view.HappeningsView;
  *   <li>the album: every piece not yet theirs of a collection they opened ({@link QuestBook#albums}), greyed with its
  *       subtitle; where to look for it is the page's hint ({@link AlbumView.Page#hints}).</li>
  * </ul>
- * No offer of an NPC is here: the OFFERED quests live in the NPC window, where the player reads and takes them. Only
- * a giver with no NPC
- * ({@link GiverInfo#inJournal}) has its offers here, those in front and never the ones waiting: the journal is its window
- * ({@code journalGivers}). {@code pins} are the pinned quests that are
+ * The offers of an NPC are not here: they live in the NPC window, where the player reads and takes them. Two kinds of
+ * offers are in the journal: those of a giver with no NPC ({@link GiverInfo#inJournal}), in front and never the ones
+ * waiting, since the journal is its window ({@code journalGivers}); and the shared quests a companion has under way,
+ * which the player can join from here ({@link Joining}, {@code QuestDyn#takenBy}). {@code pins} are the pinned quests that are
  * still active: the missions of the story first (the main ones without a story file), each group in the order it was
  * pinned. {@code story}: the story part ({@link StoryViews}), {@link StoryView#NONE} without a story file.
  * {@code trades}: the trades met, each with its next step ({@link TradesViews}).
@@ -59,6 +62,8 @@ public record JournalView(List<QuestView> quests, List<String> pins, Map<String,
         Map<Quest, QuestStatus> raw = new java.util.IdentityHashMap<>(all.size());
         Set<String> known = new HashSet<>();
         Set<String> offers = journalOffers(player, book);
+        Map<String, List<String>> joinable = Joining.offers(player);
+        offers.addAll(joinable.keySet());
         for (int i = 0; i < all.size(); i++) {
             Quest quest = all.get(i);
             QuestState state = progress.state(player.getUUID(), quest.id());
@@ -67,6 +72,8 @@ public record JournalView(List<QuestView> quests, List<String> pins, Map<String,
             // a repeatable that can be done again reads OFFERED, but it is in the journal as a completed quest
             if (status == QuestStatus.OFFERED && state != null && state.isCompleted() && !offers.contains(quest.id()))
                 status = QuestStatus.COMPLETED;
+            if (joinable.containsKey(quest.id()))    // open to join even when the player's own progress does not offer it
+                status = QuestStatus.OFFERED;
             statuses[i] = status;
             if (status == QuestStatus.ACTIVE || status == QuestStatus.COMPLETED)
                 quest.giver().ifPresent(known::add);
@@ -83,7 +90,10 @@ public record JournalView(List<QuestView> quests, List<String> pins, Map<String,
             if (status == QuestStatus.ACTIVE && JournalCounter.ready(player, quest))
                 ready.add(quest.id());
             if (status == QuestStatus.ACTIVE || status == QuestStatus.COMPLETED || status == QuestStatus.OFFERED && offers.contains(quest.id())) {
-                out.add(new QuestView(QuestViews.info(player, quest, false), QuestViews.dyn(player, quest, status, stored)));
+                QuestDyn dyn = QuestViews.dyn(player, quest, status, stored);
+                if (joinable.containsKey(quest.id()))
+                    dyn = dyn.joinableWith(joinable.get(quest.id()), StoryProgress.aheadOf(progress, player.getUUID(), quest));
+                out.add(new QuestView(QuestViews.info(player, quest, false), dyn));
             } else if (status != QuestStatus.OFFERED && quest.preview() && quest.giver().filter(known::contains).isPresent() && !teased.contains(quest.id())) {
                 out.add(new QuestView(QuestViews.info(quest, true), QuestViews.dyn(player, quest, status, List.of())));
                 teased.add(quest.id());
@@ -117,7 +127,7 @@ public record JournalView(List<QuestView> quests, List<String> pins, Map<String,
                 new JournalGivers(journalGivers, List.copyOf(ready)));
     }
 
-    /** What the givers of the journal have in front for the player: the only offers a journal shows. */
+    /** What the givers of the journal have in front for the player. */
     private static Set<String> journalOffers(ServerPlayer player, QuestBook book) {
         Set<String> out = new HashSet<>();
         for (String giver : book.givers())

@@ -15,16 +15,17 @@ import java.util.Set;
 import net.minecraft.client.Minecraft;
 
 /**
- * What the journal does for the givers who have no NPC ({@link JournalGivers}): which pages are offers to accept, which
- * can be handed in, and whether handing in would do anything now. Only for the buttons: the server decides again.
+ * What can be done from the journal's pages: which are offers to accept (of the givers who have no NPC,
+ * {@link JournalGivers}, and the shared quests of a companion to join), which can be handed in to a giver of the journal,
+ * and whether handing in would do anything now. Only for the buttons: the server decides again.
  */
 final class JournalPages {
     private JournalPages() {}
 
-    /** An offer the journal can accept. */
+    /** An offer the journal can accept: of a giver of the journal, or a companion's quest to join. */
     static boolean isOffer(QuestView view) {
         return view.dyn().status() == QuestStatus.OFFERED && !view.info().teaser()
-                && view.info().giver().filter(ClientJournal.journalGivers()::has).isPresent();
+                && (view.dyn().joinable() || view.info().giver().filter(ClientJournal.journalGivers()::has).isPresent());
     }
 
     /** The journal's quests with the answers of an open choice as one page, the choice's, in place of the first of them. */

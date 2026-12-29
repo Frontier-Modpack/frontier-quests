@@ -16,7 +16,8 @@ import net.minecraft.server.level.ServerPlayer;
 /**
  * Taking and handing in quests from the journal, for the givers who have no NPC ({@link Givers#inJournal}). The client
  * only asks: here it is decided again who the giver is, that the quest is offered or under way, and then the same accept
- * and deliver as at an NPC's window run. A quest of an NPC is never taken, handed in or closed here.
+ * and deliver as at an NPC's window run. A quest of an NPC is never taken, handed in or closed here (a companion's
+ * shared quest is joined from the journal through {@link Joining}).
  */
 public final class JournalCounter {
     private JournalCounter() {}

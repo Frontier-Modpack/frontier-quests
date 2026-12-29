@@ -121,6 +121,37 @@ public class EntityTasksGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = "empty", batch = "frontier_quests_entities")
+    public static void entityTaskStaysDoneOnceTheSequenceMovedOn(GameTestHelper helper) {
+        ServerPlayer player = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "entity-sequence"));
+        var cow = EntityType.COW.create(helper.getLevel());
+        Quest quest = Quests.book().quest("test_entities/sequence");
+        UUID owner = player.getUUID();
+        try {
+            helper.getLevel().getChunk(0, 0);
+            helper.assertValueEqual(QuestStates.accept(player, quest.id()), AcceptResult.OK, "accept the sequence");
+            EntityTasks.tick(player.server, List.of(player), 20);
+            helper.assertValueEqual(QuestStates.progress(player.server, owner, quest, 0), 0L, "nothing before the cow comes");
+            cow.setPos(2, 64, 2);
+            cow.addTag("sequence_target");
+            helper.getLevel().addFreshEntity(cow);
+            EntityTasks.tick(player.server, List.of(player), 40);
+            helper.assertValueEqual(QuestStates.progress(player.server, owner, quest, 0), 1L, "the cow is there");
+
+            cow.remove(net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+            EntityTasks.tick(player.server, List.of(player), 60);
+            helper.assertValueEqual(QuestStates.progress(player.server, owner, quest, 0), 1L,
+                    "the cow left after the sequence went on: the task stays done");
+            helper.assertValueEqual(EntityTasks.value(player, owner, quest, 0), 1L, "and it is not lowered by settling either");
+            helper.assertTrue(WorldActionTasks.checkmark(player, quest.id(), 1), "the next task can be done");
+            helper.assertValueEqual(QuestStates.status(player, quest.id()), QuestStatus.ACTIVE, "the last task is still open");
+        } finally {
+            cow.remove(net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+            player.server.getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
     @GameTest(template = "empty", batch = "frontier_quests_entities", timeoutTicks = 400)
     public static void entityTaskUsesItsDimension(GameTestHelper helper) {
         ServerPlayer player = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "entity-dimension"));

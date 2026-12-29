@@ -300,7 +300,8 @@ public final class QuestViews {
         return new QuestDyn(status, state == null ? 0 : state.completions(), wait, active && pins.contains(quest.id()), progress,
                 waiting, dev.carb.frontierquests.api.PooledDelivery.contributors(player.server, player.getUUID(), quest),
                 active ? dev.carb.frontierquests.api.Deadlines.lastDay(player, quest.id()) : -1,
-                QuestStates.isMission(player, quest), answers(state, active), needs(player, quest, active));
+                QuestStates.isMission(player, quest), answers(state, active), needs(player, quest, active), List.of(), false,
+                !waiting.isEmpty() && dev.carb.frontierquests.runtime.Together.canGoAhead(player, quest));
     }
 
     /** What the open site tasks still wait to be brought, the same for everybody on the site. */

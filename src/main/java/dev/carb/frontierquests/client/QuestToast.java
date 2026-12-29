@@ -45,7 +45,8 @@ public final class QuestToast implements Toast {
 
     private final JournalPackets.ToastKind kind;
     private final ItemStack icon;
-    private String header;
+    private FormattedCharSequence header;
+    private int headerWidth;
     private FormattedCharSequence title;
     private int titleWidth;
     private final boolean main;
@@ -63,13 +64,16 @@ public final class QuestToast implements Toast {
     private void layout() {
         Font font = Minecraft.getInstance().font;
         language = net.minecraft.locale.Language.getInstance();
-        this.header = ellipsize(font, Component.translatable(switch (kind) {
+        Component head = Component.translatable(switch (kind) {
             case COMPLETED -> "frontier_quests.toast.completed";
             case ACCEPTED -> "frontier_quests.toast.accepted";
             case FOUND -> "frontier_quests.toast.found";
             case PLACE -> "frontier_quests.toast.place";
             case TASK -> "frontier_quests.toast.task";
-        }).getString(), TEXT_W);
+            case JOIN -> "frontier_quests.toast.join";
+        }, source.companion());
+        this.header = head.getVisualOrderText();
+        this.headerWidth = font.width(head);
         Component text = Markup.parse(Texts.translate(source.textKey(), source.title()), ClientJournal.CONTEXT);
         this.title = text.getVisualOrderText();
         this.titleWidth = font.width(text);
@@ -139,7 +143,7 @@ public final class QuestToast implements Toast {
             drawFrame(graphics);
             Font font = toasts.getMinecraft().font;
             graphics.drawString(font, header, TEXT_X, HEADER_Y, 0xFFF0C040, false);
-            drawTitle(graphics, font, title, titleWidth, time, count > 1 ? 0xFFB0B0B0 : 0xFFFFFFFF);
+            drawLine(graphics, font, title, titleWidth, time, TITLE_Y, count > 1 ? 0xFFB0B0B0 : 0xFFFFFFFF);
             int iconY = (HEIGHT - 16) / 2;
             ResourceLocation skin = giver.isEmpty() ? null : ClientJournal.giverSkin(giver);
             if (skin != null)
@@ -160,9 +164,9 @@ public final class QuestToast implements Toast {
         if (language != net.minecraft.locale.Language.getInstance()) layout();
         drawFrame(graphics);
         Font font = toasts.getMinecraft().font;
-        graphics.drawString(font, header, TEXT_X, HEADER_Y,
-                kind == JournalPackets.ToastKind.COMPLETED ? 0xFFD8A838 : 0xFFA8D8F0, false);
-        drawTitle(graphics, font, title, titleWidth, time, main ? 0xFFFFE08A : 0xFFFFFFFF);
+        drawLine(graphics, font, header, headerWidth, time, HEADER_Y,
+                kind == JournalPackets.ToastKind.COMPLETED ? 0xFFD8A838 : 0xFFA8D8F0);
+        drawLine(graphics, font, title, titleWidth, time, TITLE_Y, main ? 0xFFFFE08A : 0xFFFFFFFF);
         graphics.renderFakeItem(icon, ICON_X, (HEIGHT - 16) / 2);
         return time >= SHOWN_FOR * toasts.getNotificationDisplayTimeMultiplier() ? Visibility.HIDE : Visibility.SHOW;
     }
@@ -177,13 +181,14 @@ public final class QuestToast implements Toast {
     }
 
     /**
-     * The title on its one line; a longer one waits, slides to its end, waits and starts again, inside the text room.
+     * A text on its one line; a longer one waits, slides to its end, waits and starts again, inside the text room.
      * The scissor takes screen coordinates, so the toast's place on screen is read from the pose.
      */
-    private static void drawTitle(GuiGraphics graphics, Font font, FormattedCharSequence title, int width, long time, int color) {
+    private static void drawLine(GuiGraphics graphics, Font font, FormattedCharSequence text, int width, long time, int y,
+                                 int color) {
         int overflow = width - TEXT_W;
         if (overflow <= 0) {
-            graphics.drawString(font, title, TEXT_X, TITLE_Y, color, false);
+            graphics.drawString(font, text, TEXT_X, y, color, false);
             return;
         }
         long slide = Math.max(600, overflow * 1000L / SCROLL_PX_PER_S);
@@ -191,8 +196,8 @@ public final class QuestToast implements Toast {
         int shift = t < SCROLL_PAUSE ? 0 : t < SCROLL_PAUSE + slide ? (int) (overflow * (t - SCROLL_PAUSE) / slide) : overflow;
         var pose = graphics.pose().last().pose();
         int ox = Math.round(pose.m30()), oy = Math.round(pose.m31());
-        graphics.enableScissor(ox + TEXT_X, oy + TITLE_Y - 1, ox + TEXT_X + TEXT_W, oy + TITLE_Y + 9);
-        graphics.drawString(font, title, TEXT_X - shift, TITLE_Y, color, false);
+        graphics.enableScissor(ox + TEXT_X, oy + y - 1, ox + TEXT_X + TEXT_W, oy + y + 9);
+        graphics.drawString(font, text, TEXT_X - shift, y, color, false);
         graphics.disableScissor();
     }
 

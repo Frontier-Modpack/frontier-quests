@@ -39,7 +39,7 @@ final class TradesViews {
         Map<Trade, List<String>> had = new HashMap<>();
         for (QuestView view : journal) {
             Trade trade = index.tradeOf(view.id());
-            if (trade != null)
+            if (trade != null && !view.dyn().joinable())      // one to join opens no trade: it is not the player's yet
                 had.computeIfAbsent(trade, t -> new ArrayList<>()).add(view.id());
         }
         TradeSteps steps = new TradeSteps(player, statuses);

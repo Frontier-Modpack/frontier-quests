@@ -52,6 +52,8 @@ public final class QuestBook implements QuestCatalog {
     /** The choices of every line by id, and the choice each of their quests belongs to (the first, if listed twice). */
     private final Map<String, QuestChoice> choices = new LinkedHashMap<>();
     private final Map<String, QuestChoice> choiceOf = new java.util.HashMap<>();
+    /** The quests some quest names in its {@code excludes}. */
+    private final Set<String> excludedByOthers = new java.util.HashSet<>();
     private final ValidationReport report;
     /** The chapters of the story over this book, for the story they were worked out from (see {@link #story()}). */
     private volatile StoryIndex storyIndex;
@@ -83,6 +85,7 @@ public final class QuestBook implements QuestCatalog {
                 counters.addAll(variant.when().counters());
             quest.giver().ifPresent(g -> giverMap.computeIfAbsent(g, k -> new ArrayList<>()).add(quest));
             quest.acceptAt().ifPresent(b -> acceptMap.computeIfAbsent(b, k -> new ArrayList<>()).add(quest));
+            excludedByOthers.addAll(quest.excludes());
             for (String id : quest.allRequirements()) {
                 try {
                     List<Quest> waiting = dependentMap.computeIfAbsent(Requirement.parse(id).questId(), k -> new ArrayList<>());
@@ -197,6 +200,11 @@ public final class QuestBook implements QuestCatalog {
     @Nullable
     public QuestChoice choiceOf(String questId) {
         return choiceOf.get(questId);
+    }
+
+    /** Whether some quest of the book closes this one once taken ({@code excludes}). */
+    public boolean isExcludedByAnother(String questId) {
+        return excludedByOthers.contains(questId);
     }
 
     /** The quests a giver offers (its own and those inherited from a line). */

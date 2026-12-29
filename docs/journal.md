@@ -59,6 +59,7 @@ namespaces have the file, the first in alphabetical order is used and the others
 | chapter | `id`, `title` | Required; the id is unique in the story. |
 | chapter | `opens` | Givers whose side quests are offered from this chapter on. A giver is opened by one chapter only. The built-in `journal` is open from the start if no chapter names it; the [giver files](quests.md#giver-files) of a data pack must be opened like any other giver. |
 | chapter | `missions` | At least one. The player does them in any order. |
+| chapter | `waits_for_all` | `true`: the `together` quests of its missions wait for every active player also in a world where [each player follows their own story](quests.md#the-two-modes-of-a-world), for events that happen once for everybody. Default `false`. |
 | mission | `id`, `title` | Required; the id is unique in the story. |
 | mission | `goals` | At least one quest. The mission is done when each goal is completed, or closed by a choice (`excludes`). |
 | mission | `includes` | Quests that belong to the mission but are not needed to close it. |

@@ -90,6 +90,19 @@ final class OwnerRecords {
         return data != null && data.received.contains(questId);
     }
 
+    static void rememberDue(MinecraftServer server, UUID owner, String questId) {
+        QuestProgress prog = QuestProgress.get(server);
+        if (prog.ownerOrCreate(owner).dueGuides.add(questId))
+            prog.setDirty();
+    }
+
+    static void forgetDue(MinecraftServer server, UUID owner, String questId) {
+        QuestProgress prog = QuestProgress.get(server);
+        OwnerData data = prog.owner(owner);
+        if (data != null && data.dueGuides.remove(questId))
+            prog.setDirty();
+    }
+
     static boolean unlock(MinecraftServer server, UUID owner, Collection<ResourceLocation> items) {
         QuestProgress prog = QuestProgress.get(server);
         boolean changed = prog.ownerOrCreate(owner).unlocked.addAll(items);

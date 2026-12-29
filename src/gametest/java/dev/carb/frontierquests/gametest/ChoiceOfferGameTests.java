@@ -23,6 +23,7 @@ import dev.carb.frontierquests.view.JournalView;
 import dev.carb.frontierquests.view.QuestViews;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -114,7 +115,9 @@ public class ChoiceOfferGameTests {
         helper.assertValueEqual(QuestStates.accept(player, P + "plain_1"), AcceptResult.OK, "accept plain 1");
         helper.assertValueEqual(QuestStates.complete(player, P + "plain_1"), CompleteResult.OK, "finish plain 1: the giver is known");
         List<QuestView> journal = JournalView.of(player).quests();
-        helper.assertTrue(journal.stream().noneMatch(v -> v.dyn().status() == QuestStatus.OFFERED),
+        // a quest to join from a player of another test is rightly there: nothing of this giver, and no plain offer
+        helper.assertTrue(journal.stream().noneMatch(v -> v.dyn().status() == QuestStatus.OFFERED
+                        && (v.info().giver().equals(Optional.of(GIVER)) || !v.dyn().joinable())),
                 "no offer in the journal: " + journal.stream().map(v -> v.id() + "=" + v.dyn().status()).toList());
         helper.assertTrue(journal.stream().anyMatch(v -> v.id().equals(P + "plain_1") && v.dyn().status() == QuestStatus.COMPLETED),
                 "the quest taken stays, completed");

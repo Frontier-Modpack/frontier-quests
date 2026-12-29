@@ -1,6 +1,9 @@
 package dev.carb.frontierquests.net;
 
+import dev.carb.frontierquests.api.event.QuestAcceptedEvent;
 import dev.carb.frontierquests.api.event.QuestOfferedEvent;
+import dev.carb.frontierquests.runtime.Joining;
+import dev.carb.frontierquests.runtime.Together;
 import dev.carb.frontierquests.progress.QuestStates;
 import dev.carb.frontierquests.api.quest.Quest;
 import dev.carb.frontierquests.quest.QuestText;
@@ -25,7 +28,7 @@ import dev.carb.frontierquests.api.quest.AbandonResult;
  */
 public final class QuestNet {
     /** Version of the payloads below; bump it when a payload changes. */
-    public static final String PROTOCOL = "24";
+    public static final String PROTOCOL = "26";
 
     private QuestNet() {}
 
@@ -76,6 +79,7 @@ public final class QuestNet {
             if (e.getQuest().giver().filter(Givers::inJournal).isPresent())     // the journal shows its offers
                 JournalSync.markOwner(server, e.getOwner());
         });
+        bus.addListener(QuestAcceptedEvent.class, e -> JoinNotices.onAccepted(e.getPlayer().server, e.getOwner(), e.getQuest()));
         bus.addListener(PlayerEvent.PlayerLoggedInEvent.class, e -> {
             if (e.getEntity() instanceof ServerPlayer player)
                 JournalSync.onLogin(player);
@@ -131,6 +135,14 @@ public final class QuestNet {
                 if (!JournalCounter.accept(player, quest))
                     JournalSync.markDirty(player);      // the page was behind the times
             }
+            case JOIN -> {
+                if (!Joining.join(player, quest))
+                    JournalSync.markDirty(player);
+            }
+            case GO_AHEAD -> {
+                if (!Together.goAhead(player, quest))
+                    JournalSync.markDirty(player);
+            }
             case DELIVER -> {
                 if (!JournalCounter.deliver(player, quest))
                     JournalSync.markDirty(player);
@@ -145,6 +157,13 @@ public final class QuestNet {
             return;
         Net.send(player, new JournalPackets.Toast(kind, quest.icon().map(spec -> spec.toStack(1)).orElse(net.minecraft.world.item.ItemStack.EMPTY),
                 QuestText.titleKey(quest), quest.title(), QuestStates.isMission(player, quest)));
+    }
+
+    /** The toast for a shared quest a companion took, which the player can now join. */
+    static void joinToast(ServerPlayer player, String companion, Quest quest) {
+        Net.send(player, new JournalPackets.Toast(JournalPackets.ToastKind.JOIN,
+                quest.icon().map(spec -> spec.toStack(1)).orElse(net.minecraft.world.item.ItemStack.EMPTY),
+                QuestText.titleKey(quest), quest.title(), QuestStates.isMission(player, quest), companion));
     }
 
     /** A task done while its quest goes on: its short label, with the quest UI's own keys, else the quest's title. */

@@ -117,6 +117,12 @@ player. Each entry is a task definition used as a trigger, plus an optional `cha
 `{ "type": "requirements" }` starts the quest as soon as its own `requires`, `requires_any` and `requires_change` hold
 (it needs at least one of them, otherwise it would start for everybody at once).
 
+The quests of a line named `guide` that have a `start` come one at a time. While a player has a guide quest under way,
+no other is started for them; when it is completed, the next one due starts, in the order of the file. A `requirements`
+start simply waits. The moment of any other start (a `trigger`, an action, a state) is saved for the player, also when
+only the quest's requirements were missing, and the quest starts as soon as it can. Quests given by `/fq` commands or
+through the API are not held, and no other line is affected.
+
 A quest that may begin when the player picks up a map, or one time in ten when they kill a witch:
 
 ```json
@@ -279,6 +285,11 @@ who has been away longer stops holding the others back. The journal marks these 
 to be done all together. A mod can also use them for something that happens once for the whole world, such as the bridge
 appearing: before it makes the change it asks `FrontierQuestsApi#everybodyOnBoard`.
 
+**Joining from the journal.** The first to take a `together` quest goes to the giver. From then on, while that player has
+it under way, the others find it in their journal with a "Join" button and accept it wherever they are, with the same
+`on_accept` items. A quest that is part of a choice or that has to do with `excludes`, one taken at a block and one that
+the companions have only completed are taken from the giver as usual.
+
 **Shared deliveries.** In a `together` quest every task that hands items over (and lets the giver keep them) is *pooled*
 by default: all players add to one total. When more than one item is asked, the total grows by half the base count for
 each player after the first (16 for one player, 24 for two, 32 for three). Change this with the task fields
@@ -304,3 +315,24 @@ brought, and any other reward goes whole to the player who brought the most.
   "rewards": [ { "type": "trigger", "id": "examplepack:bridge_built" } ]
 }
 ```
+
+### The two modes of a world
+
+A world has one of two modes, saved with it. A mod sets it with `FrontierQuestsApi.setPlayMode`; a world where nobody chose
+is `TOGETHER`.
+
+| | `TOGETHER` | `SEPARATE` |
+| --- | --- | --- |
+| A `together` quest waits for | every active player | nobody |
+| Its `requires` and its chapter look at | the progress of any player | the player's own progress |
+| Its `excludes` look at | the choice of any player | the choice of any player |
+| The amount of a shared delivery | grows with the active players | is that of one player |
+| An `everyone` location waits for | every player online | the players online who have the quest under way |
+
+* A player can join a companion's quest from the journal in both modes, also when behind in the story.
+* A `one_at_a_time` quest is the same in both modes, and once done it counts for everybody who needs it.
+* A chapter of the story with [`waits_for_all`](journal.md#story) waits for every active player in both modes. In `SEPARATE`
+  the page of a quest that waits has a button to go ahead without those missing, once confirmed: from then on nobody is
+  waited for in that chapter.
+* The mode can change at any moment. Going `SEPARATE`, what was only waiting closes. Going back `TOGETHER`, the quests under
+  way wait for everybody again and the finished ones stay finished. Shared deliveries already begun keep their amount.

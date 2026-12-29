@@ -23,6 +23,8 @@ public final class EntityTasks {
     public static Long value(ServerPlayer player, UUID owner, Quest quest, int taskIndex) {
         if (!(quest.tasks().get(taskIndex).def() instanceof EntityAtTask task))
             return null;
+        if (isPassed(player.server, owner, quest, taskIndex))
+            return 1L;
         ServerLevel level = player.server.getLevel(task.dimension());
         if (level == null)
             return 0L;
@@ -38,7 +40,7 @@ public final class EntityTasks {
             return;
         for (ActiveTasks.Entry entry : index.all(EntityAtTask.TYPE)) {
             ServerPlayer fallback = online(entry.owner(), players);
-            if (fallback == null)
+            if (fallback == null || isPassed(server, entry.owner(), entry.quest(), entry.task()))
                 continue;
             EntityAtTask task = (EntityAtTask) entry.def();
             ServerLevel level = server.getLevel(task.dimension());
@@ -48,6 +50,15 @@ public final class EntityTasks {
                 continue;
             Settling.settle(matching == null ? fallback : matching, entry.owner(), entry.quest(), false);
         }
+    }
+
+    /**
+     * Whether a sequence has gone past this task: the entity was there when it had to be, and leaving afterwards must
+     * not send the player back. The last task of a quest, and any task outside a sequence, still follows the entity.
+     */
+    private static boolean isPassed(MinecraftServer server, UUID owner, Quest quest, int task) {
+        return quest.taskMode() == Quest.TaskMode.SEQUENCE && task < quest.tasks().size() - 1
+                && QuestStates.progress(server, owner, quest, task) > 0;
     }
 
     /** Who the entity may count for: the owner only (quests are personal). */

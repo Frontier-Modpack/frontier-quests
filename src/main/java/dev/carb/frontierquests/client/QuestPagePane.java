@@ -160,6 +160,9 @@ public final class QuestPagePane implements dev.carb.frontierquests.api.client.u
         rows.addAll(Rows.wrap(font, snapshot && dyn.status() == QuestStatus.COMPLETED
                 ? Component.translatable("frontier_quests.gui.status.completed").withStyle(ChatFormatting.GREEN)
                 : status(info, dyn, giverKnown), inner, 4, onQuest));
+        if (dyn.behind())
+            rows.addAll(Rows.wrap(font, Component.translatable("frontier_quests.gui.join.behind")
+                    .withStyle(ChatFormatting.GOLD), inner, 4, onQuest));
         if (info.collection() && !snapshot && dyn.status() == QuestStatus.COMPLETED)   // a piece on the shelf: its keeper's curiosity
             rows.addAll(CollectionShelves.factRows(font, view, w));
         if (info.collection() && !snapshot && info.teaser())   // a piece still missing: where its keeper says to look
@@ -294,7 +297,9 @@ public final class QuestPagePane implements dev.carb.frontierquests.api.client.u
         return switch (dyn.status()) {
             case ACTIVE -> withDeadline(dyn, giver == null ? Component.translatable("frontier_quests.gui.status.active").withStyle(ChatFormatting.GREEN)
                     : Component.translatable("frontier_quests.gui.status.active_from", giver).withStyle(ChatFormatting.GREEN));
-            case OFFERED -> giver == null ? Component.translatable("frontier_quests.gui.status.offered").withStyle(ChatFormatting.YELLOW)
+            case OFFERED -> dyn.joinable()
+                    ? Component.translatable("frontier_quests.gui.join.taken_by", String.join(", ", dyn.takenBy())).withStyle(ChatFormatting.YELLOW)
+                    : giver == null ? Component.translatable("frontier_quests.gui.status.offered").withStyle(ChatFormatting.YELLOW)
                     : Component.translatable("frontier_quests.gui.status.offered_by", giver).withStyle(ChatFormatting.YELLOW);
             case COMPLETED -> completed(info, dyn, giver);
             case LOCKED -> giver == null ? Component.translatable("frontier_quests.gui.status.locked").withStyle(ChatFormatting.DARK_GRAY)

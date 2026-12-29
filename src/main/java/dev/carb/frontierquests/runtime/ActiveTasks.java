@@ -56,6 +56,9 @@ public final class ActiveTasks {
     /** A {@code start} trigger with the task it waits for (an action or a state), for the starts that filter it. */
     public record EventStart(Quest quest, TaskDef def, double chance) {}
 
+    /** A quest of the guide that starts by itself; {@code onRequirements}: also as soon as its requirements hold. */
+    record GuideStart(Quest quest, boolean onRequirements) {}
+
     /** A {@code drops} entry of an active quest of one owner: a mob that may drop a quest item for them. */
     public record Drop(UUID owner, Quest quest, QuestDrop def) {}
 
@@ -79,6 +82,7 @@ public final class ActiveTasks {
     private final Map<String, List<Start>> requirementStartsByRequired = new HashMap<>();
     private final Map<TaskType<?>, List<EventStart>> eventStarts = new HashMap<>();
     private final Map<EntityType<?>, List<EventStart>> killStarts = new HashMap<>();
+    private final List<GuideStart> guideStarts = new ArrayList<>();
     private final Map<UUID, List<Drop>> activeDrops = new HashMap<>();
     private final Map<EntityType<?>, List<Drop>> dropsByEntity = new HashMap<>();
 
@@ -101,6 +105,10 @@ public final class ActiveTasks {
                 else if (trigger.def() instanceof RequirementsTask)
                     addRequirementStart(new Start(quest, trigger.chance()));
             }
+        for (Quest quest : book.quests())
+            if (quest.guide() && quest.hasStart())
+                guideStarts.add(new GuideStart(quest,
+                        quest.start().stream().anyMatch(t -> t.def() instanceof RequirementsTask)));
         QuestProgress.get(server).forEachActive((owner, id, state) -> {
             Quest quest = book.quest(id);
             if (quest != null)
@@ -121,6 +129,11 @@ public final class ActiveTasks {
                 // The validator reports malformed requirements.
             }
         }
+    }
+
+    /** The quests of the guide that start by themselves, in the order of the file. */
+    List<GuideStart> guideStarts() {
+        return guideStarts;
     }
 
     boolean isFor(MinecraftServer server, QuestBook book) {

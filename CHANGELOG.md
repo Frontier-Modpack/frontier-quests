@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.1.8
+
+- Shorter labels in the journal, in English and in Italian
+
+Minecraft 1.21.1, NeoForge.
+
+## 0.1.7
+
+- Clearer pin icons in the journal
+
+Minecraft 1.21.1, NeoForge.
+
+## 0.1.6
+
+- A world can be played in a second mode, where each player follows their own story: shared quests wait for nobody and open with the player's own progress, while a choice still holds for everybody
+- New `waits_for_all` field for the chapters of the story: their shared quests wait for everybody in both modes, and in the second one a button in the journal goes ahead without those missing
+- In a quest done in sequence, an `entity_at` task stays done once the quest has gone on to the next task, even if the entity leaves
+- API: `playMode`, `setPlayMode`, `playModeChosen`, `waitingFor`, `canGoAhead`, `goAhead` and `WaitingChangedEvent`
+- Client and server must both run this version
+
+## 0.1.5
+
+- A shared quest a companion has under way can be joined from the journal, wherever you are, with the new "Join" button
+- A toast tells when a companion takes a shared quest you can join
+- The journal page says so before you join a quest of a chapter you have not reached yet
+- API: `QuestDyn` tells who has a quest to join and whether the player is behind in the story
+- Quests of the line named `guide` come one at a time: while one is unread no other starts, and the next one starts as soon as it is read, in the order of the file
+- A guide quest whose start event comes while it cannot start yet is saved for the player and started later
+- Client and server must both run this version
+
 ## 0.1.4
 
 - The pinned quests stay in sight beside chests, the inventory and other screens with slots; the lists of EMI move out of their way (`hudInContainers`)

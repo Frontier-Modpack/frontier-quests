@@ -735,8 +735,12 @@ public class ViewGameTests {
         List<JournalPackets.Sync> packets = flush(p);
         helper.assertTrue(packets.size() >= 2, "30 pages do not fit one batch: " + packets.size());
         helper.assertTrue(packets.get(0).reset() && packets.stream().filter(JournalPackets.Sync::reset).count() == 1, "only the first resets");
-        helper.assertValueEqual(count(packets, s -> s.infos().size()), 30, "every page once");
-        helper.assertValueEqual(count(packets, s -> s.dyns().size()), 30, "every state once");
+        // the test's own pages: the journal may also hold quests to join from players of other tests
+        var pages = packets.stream().flatMap(s -> s.infos().stream()).map(QuestInfo::id)
+                .filter(id -> id.startsWith("test_views/bulk_")).toList();
+        helper.assertValueEqual(pages.size(), 30, "every page once");
+        helper.assertValueEqual((int) pages.stream().distinct().count(), 30, "no page twice");
+        helper.assertValueEqual(count(packets, s -> s.dyns().size()), count(packets, s -> s.infos().size()), "a state each");
         helper.assertTrue(packets.get(packets.size() - 1).pins().isPresent(), "pins ride with the last batch");
         for (JournalPackets.Sync s : packets) {
             RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().getServer().registryAccess());

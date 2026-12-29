@@ -78,7 +78,8 @@ public final class PooledDelivery {
 
     /**
      * Called at the first ACTIVE transition, never from previewing an offered quest, and for every active quest when
-     * a world loads. Each pooled task gets its target once, scaled by the colonists active at that moment; a target
+     * a world loads. Each pooled task gets its target once, scaled by the colonists active at that moment (for one
+     * player when each follows their own story: whoever joins only helps); a target
      * already in the pool is never computed again, so saved pools and their totals stay as they are.
      */
     public static void activate(MinecraftServer server, Quest quest) {
@@ -87,7 +88,7 @@ public final class PooledDelivery {
         PoolState pool = data.pools().get(quest.id());
         boolean created = pool == null;
         if (created) pool = new PoolState();
-        int colonists = Math.max(1, Colony.activeMembers(server).size());
+        int colonists = Together.separate(server) ? 1 : Math.max(1, Colony.activeMembers(server).size());
         boolean added = false;
         for (int i = 0; i < quest.tasks().size(); i++) {
             Task task = quest.tasks().get(i);

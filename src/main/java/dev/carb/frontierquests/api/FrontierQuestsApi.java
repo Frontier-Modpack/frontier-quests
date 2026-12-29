@@ -8,6 +8,9 @@ import dev.carb.frontierquests.quest.Quests;
 import dev.carb.frontierquests.reward.Rewards;
 import dev.carb.frontierquests.runtime.Delivery;
 import dev.carb.frontierquests.runtime.QuestRuntime;
+import dev.carb.frontierquests.runtime.Together;
+import dev.carb.frontierquests.runtime.WorldMode;
+import dev.carb.frontierquests.api.quest.ColonyMember;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -309,7 +312,10 @@ public final class FrontierQuestsApi {
         return dev.carb.frontierquests.progress.StoryProgress.reached(QuestProgress.get(server), player);
     }
 
-    /** The highest chapter any player of this world has reached (the quests of the town follow it). */
+    /**
+     * The highest chapter any player of this world has reached. The quests of the town follow it, except the
+     * {@code together} ones when the players each follow their own story ({@link PlayMode#SEPARATE}).
+     */
     public int chapterOfTheTown(MinecraftServer server) {
         return dev.carb.frontierquests.progress.StoryProgress.reachedByAnyone(QuestProgress.get(server));
     }
@@ -567,15 +573,75 @@ public final class FrontierQuestsApi {
     }
 
     /**
+     * How the players of this world go through the shared quests: {@link PlayMode#TOGETHER} until somebody chooses. Saved
+     * with the world.
+     */
+    public PlayMode playMode(MinecraftServer server) {
+        return WorldMode.get(server).mode();
+    }
+
+    /** Whether somebody chose the mode of this world ({@link #setPlayMode}), even the one it already had. */
+    public boolean playModeChosen(MinecraftServer server) {
+        return WorldMode.get(server).chosen();
+    }
+
+    /**
+     * Chooses the mode of this world, at any moment of the game. Whoever may choose is up to the caller. The offers and the
+     * journals of the players online follow at once. Going {@link PlayMode#SEPARATE}, the quests that were only waiting for
+     * somebody close; going back {@link PlayMode#TOGETHER}, the quests under way wait for everybody again (also where a
+     * player had chosen to go on without those missing) and the ones done stay done. The totals of the shared deliveries
+     * already opened do not change. Posts {@link dev.carb.frontierquests.api.event.WaitingChangedEvent} when the mode changed.
+     */
+    public void setPlayMode(MinecraftServer server, PlayMode mode) {
+        WorldMode.choose(server, mode);
+    }
+
+    /**
+     * The active members a shared quest still waits for, by name: those who have not taken it. Empty when it waits for
+     * nobody: it is not {@code together}, everybody took it, or the players each follow their own story and its chapter is
+     * not one that waits (or somebody chose to go on). Also empty for an unknown quest.
+     */
+    public List<ColonyMember> waitingFor(MinecraftServer server, String questId) {
+        Quest quest = Quests.book().quest(questId);
+        return quest == null ? List.of() : Together.missing(server, quest);
+    }
+
+    /** The active members some shared quest with this trigger still waits for; empty when the world may change for it. */
+    public List<ColonyMember> waitingFor(MinecraftServer server, ResourceLocation trigger) {
+        return Together.missing(server, trigger);
+    }
+
+    /**
+     * Whether the player may choose now to go on without those the quest waits for: only in {@link PlayMode#SEPARATE}, for a
+     * quest of a chapter with {@code waits_for_all} that the player has under way and that waits for somebody.
+     */
+    public boolean canGoAhead(ServerPlayer player, String questId) {
+        Quest quest = Quests.book().quest(questId);
+        return quest != null && Together.canGoAhead(player, quest);
+    }
+
+    /**
+     * Goes on without those missing, as the button of the journal does: from now on the whole chapter of the quest waits for
+     * nobody, for every player, and what was only waiting closes. False, and nothing happens, unless {@link #canGoAhead}.
+     * Posts {@link dev.carb.frontierquests.api.event.WaitingChangedEvent}.
+     */
+    public boolean goAhead(ServerPlayer player, String questId) {
+        Quest quest = Quests.book().quest(questId);
+        return quest != null && Together.goAhead(player, quest);
+    }
+
+    /**
      * Whether the world may change for this trigger now: true unless a shared quest
      * ({@code together}) waits for it and some active colony member (online, or seen recently) has not taken that quest yet.
+     * When the players each follow their own story ({@link PlayMode#SEPARATE}) only the quests of a chapter with
+     * {@code waits_for_all} wait. See {@link #waitingFor(MinecraftServer, ResourceLocation)} for who is missing.
      */
     public boolean everybodyOnBoard(MinecraftServer server, ResourceLocation trigger) {
         return dev.carb.frontierquests.runtime.Together.missing(server, trigger).isEmpty();
     }
 
     /**
-     * Whether this player has taken every {@code together} quest that waits for this trigger (true when none waits):
+     * Whether this player has taken every shared quest that waits for everybody and for this trigger (true when none waits):
      * when the world change is held back and this is false, the player is one of those missing.
      */
     public boolean onBoard(ServerPlayer player, ResourceLocation trigger) {

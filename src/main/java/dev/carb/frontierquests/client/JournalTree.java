@@ -37,7 +37,7 @@ import org.jetbrains.annotations.Nullable;
  * separate "Done" row holds the completed quests of every giver; quests without a giver sit under "Other".
  * <p>
  * With a story file ({@link StoryView#present}) the tree opens on the <em>Story</em> part: the chapter reached, its missions with the quests under way for each and, for a mission with nothing under way,
- * who has the next step (the giver, never the quest: the journal holds no offers), then the closed chapters, folded:
+ * who has the next step (the giver, never the quest: the story part holds no offers of an NPC), then the closed chapters, folded:
  * each opens on its missions and, under each, the quests of it the player completed, to read them again.
  * The missions under way stand only there; nothing of a later chapter is ever shown.
  * <p>
@@ -118,6 +118,8 @@ final class JournalTree {
     private AlbumView album = AlbumView.NONE;
     /** Every collection quest the journal has (pages, pieces found, missing pieces greyed), by id. */
     private final Map<String, QuestView> albumQuests = new LinkedHashMap<>();
+    /** The shared quests of companions the player can join: a group of their own. */
+    private final List<QuestView> joinable = new ArrayList<>();
     /** In the Album: how far down the row of each page is. */
     private final Map<String, Integer> shelfTops = new HashMap<>();
     private String query = "";
@@ -211,6 +213,10 @@ final class JournalTree {
         return key.substring(1);
     }
 
+    boolean wasJoinable(@Nullable String id) {
+        return joinable.stream().anyMatch(quest -> quest.id().equals(id));
+    }
+
     boolean wasCompleted(@Nullable String id) {
         return completed.stream().anyMatch(quest -> quest.id().equals(id));
     }
@@ -229,6 +235,7 @@ final class JournalTree {
         searchText.clear();
         storyQuests.clear();
         albumQuests.clear();
+        joinable.clear();
         for (QuestView view : all) {
             if (view.info().collection())
                 albumQuests.put(view.id(), view);
@@ -236,6 +243,8 @@ final class JournalTree {
                 continue;
             else if (isDone(view))
                 completed.add(view);
+            else if (view.dyn().joinable())
+                joinable.add(view);
             else if (inStory(view))
                 storyQuests.put(view.id(), view);
             else
@@ -276,11 +285,15 @@ final class JournalTree {
             return storyQuests.values().stream().filter(view -> view.dyn().status() == QuestStatus.ACTIVE).findFirst()
                     .orElse(storyQuests.values().iterator().next()).id();
         String giver = defaultGiver();
+        if (giver == null && !joinable.isEmpty())
+            return joinable.get(0).id();
         return firstQuest(giver == null ? completed : groups.get(giver));
     }
 
     /** Opens the section holding this quest, including after it completes. */
     void reveal(QuestView view) {
+        if (view.dyn().joinable())      // their group is always open
+            return;
         if (albumMode) {
             AlbumView.Page page = album.pageWithPiece(view.id());
             if (page != null)
@@ -401,6 +414,7 @@ final class JournalTree {
         boolean searching = !query.isEmpty() || pinnedOnly;
         List<ScrollList.Row> rows = new ArrayList<>();
         guideRows(rows, searching, pinnedOnly);
+        joinRows(rows, searching, pinnedOnly);
         storyRows(rows, searching, pinnedOnly);
         eventRows(rows, searching, pinnedOnly);
         findRows(rows, searching, pinnedOnly);
@@ -446,6 +460,19 @@ final class JournalTree {
         rows.add(Rows.header(Part.GUIDE.title(), Rows.GOLD, null, null));
         pages.stream().sorted(Comparator.comparingInt(view -> view.info().guide()))
                 .forEach(view -> rows.add(questRow(view, 1)));
+    }
+
+    /** The companions' quests to join, near the top; no header when there are none. One to join is never pinned. */
+    private void joinRows(List<ScrollList.Row> rows, boolean searching, boolean pinnedOnly) {
+        if (pinnedOnly)
+            return;
+        List<QuestView> views = searching
+                ? joinable.stream().filter(view -> searchable(view).contains(query)).toList()
+                : joinable;
+        if (views.isEmpty())
+            return;
+        rows.add(Rows.header(Component.translatable("frontier_quests.gui.part.join"), Rows.GOLD, null, null));
+        views.forEach(view -> rows.add(questRow(view, 1)));
     }
 
     /** The quests under way of a part that lists them without their givers, only the matching ones in a search. */
@@ -1103,7 +1130,7 @@ final class JournalTree {
         if (info.teaser() || dyn.status() != QuestStatus.ACTIVE && dyn.status() != QuestStatus.COMPLETED && !JournalPages.isOffer(view)) {
             color = Rows.MUTED;
             label = title;
-        } else if (JournalPages.isOffer(view)) {     // of a giver of the journal: to be read and accepted here
+        } else if (JournalPages.isOffer(view)) {     // to be read and accepted or joined here
             color = 0xFFFFE08A;
             label = Component.literal("! ").append(title);
         } else if (dyn.status() == QuestStatus.COMPLETED) {

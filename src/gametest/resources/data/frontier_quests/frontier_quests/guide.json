@@ -1,0 +1,14 @@
+{
+  "line": "guide",
+  "title": "Test Guide",
+  "quests": [
+    { "id": "guide/test_first", "title": "First page", "giver": null, "requires": [ "test_guide_keys/open@active" ],
+      "start": [ { "type": "requirements" } ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "guide/test_second", "title": "Second page", "giver": null, "requires": [ "test_guide_keys/open@active" ],
+      "start": [ { "type": "requirements" } ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "guide/test_moment", "title": "Page of a moment", "giver": null,
+      "start": [ { "type": "trigger", "id": "test_rt:guide_moment" } ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "guide/test_gated", "title": "Gated page", "giver": null, "requires": [ "test_guide_keys/late" ],
+      "start": [ { "type": "trigger", "id": "test_rt:guide_gated" } ], "tasks": [ { "type": "checkmark" } ] }
+  ]
+}

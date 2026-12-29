@@ -74,6 +74,22 @@
           "conditions": [{"type": "frontier_quests:tag", "tag": "team_target"}]
         }
       ]
+    },
+    {
+      "id": "test_entities/sequence",
+      "title": "Entity, checkmark and entity in order",
+      "task_mode": "sequence",
+      "tasks": [
+        {
+          "type": "entity_at",
+          "entity": "minecraft:cow",
+          "pos": [0, 64, 0],
+          "radius": 16,
+          "conditions": [{"type": "frontier_quests:tag", "tag": "sequence_target"}]
+        },
+        {"type": "checkmark"},
+        {"type": "deliver", "item": "minecraft:diamond"}
+      ]
     }
   ]
 }

@@ -1,0 +1,13 @@
+{
+  "line": "test_guide_keys",
+  "title": "Test Guide Keys",
+  "giver": "test_rt_npc",
+  "quests": [
+    { "id": "test_guide_keys/open", "title": "Open", "tasks": [ { "type": "trigger", "id": "test_rt:guide_open" } ] },
+    { "id": "test_guide_keys/late", "title": "Late", "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_guide_keys/found_one", "title": "Found one", "giver": null,
+      "start": [ { "type": "trigger", "id": "test_rt:guide_found" } ], "tasks": [ { "type": "checkmark" } ] },
+    { "id": "test_guide_keys/found_two", "title": "Found two", "giver": null,
+      "start": [ { "type": "trigger", "id": "test_rt:guide_found" } ], "tasks": [ { "type": "checkmark" } ] }
+  ]
+}

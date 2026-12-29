@@ -66,6 +66,7 @@ final class Logins {
         }
         RewardGrants.grantUnclaimed(player);
         RewardGrants.grantHeld(player);
+        GuideQueue.release(player, true);
         QuestStarts.requirementStarts(player, RuntimeIndex.get(server).requirementStarts(), true);
         Albums.openPagesOfPiecesHeld(player);      // pieces of a world from before the Album: their pages open
         Settling.settleAll(player);

@@ -66,6 +66,8 @@ public class JournalScreen extends JournalPageScreen {
     /** Accept and Deliver, only for the quests of a giver with no NPC ({@link JournalPages}). */
     private Button acceptButton;
     private Button deliverButton;
+    /** Goes on without the players a shared quest waits for, once confirmed. */
+    private Button goAheadButton;
     private IconButton shareButton;
     private EditBox searchBox;
     private @Nullable QuestView sharedView;
@@ -215,9 +217,11 @@ public class JournalScreen extends JournalPageScreen {
         checkmarkButton = addRenderableWidget(Button.builder(Component.translatable("frontier_quests.gui.checkmark"), b -> checkmark())
                 .bounds(rightX, bottom - 20, rightW, 20).build());
         acceptButton = addRenderableWidget(Button.builder(Component.translatable("frontier_quests.gui.accept"),
-                b -> send(JournalPackets.ActionKind.ACCEPT, selectedQuest)).bounds(rightX, bottom - 20, rightW, 20).build());
+                b -> accept()).bounds(rightX, bottom - 20, rightW, 20).build());
         deliverButton = addRenderableWidget(Button.builder(Component.translatable("frontier_quests.gui.deliver"),
                 b -> send(JournalPackets.ActionKind.DELIVER, selectedQuest)).bounds(rightX, bottom - 20, rightW, 20).build());
+        goAheadButton = addRenderableWidget(Button.builder(Component.translatable("frontier_quests.gui.go_ahead"),
+                b -> confirmGoAhead()).bounds(rightX, bottom - 20, rightW, 20).build());
         actionsQuest = null;
         rebuildAll(true);
         // the scroll belongs to the remembered quest; any other quest (a link, a new one) shows from the top
@@ -288,6 +292,7 @@ public class JournalScreen extends JournalPageScreen {
     private void rebuildAll(boolean resetScroll) {
         seenVersion = ClientJournal.version();
         boolean selectedWasCompleted = model.wasCompleted(selectedQuest);
+        boolean selectedWasJoinable = model.wasJoinable(selectedQuest);
         // an answer of an open choice is read on the page of the choice
         if (sharedView == null && selectedQuest != null)
             selectedQuest = OfferChoices.of(ClientJournal.quests(), selectedQuest).map(OfferChoices.Group::id).orElse(selectedQuest);
@@ -302,7 +307,8 @@ public class JournalScreen extends JournalPageScreen {
                 || sharedView == null && view(selectedQuest).info().collection() != album)
             selectedQuest = model.defaultQuest();
         QuestView selected = selectedQuest == null ? null : view(selectedQuest);
-        if (revealSelected || selected != null && selectedWasCompleted != JournalTree.isDone(selected)) {
+        if (revealSelected || selected != null && (selectedWasCompleted != JournalTree.isDone(selected)
+                || selectedWasJoinable && !selected.dyn().joinable())) {      // joined: it moved to its giver
             revealSelected = false;
             if (selected != null)
                 model.reveal(selected);
@@ -324,11 +330,14 @@ public class JournalScreen extends JournalPageScreen {
         checkmarkButton.visible = checkmark >= 0;
         OfferChoices.Group choice = sharedView != null || view == null ? null : JournalPages.choice(view.id()).orElse(null);
         acceptButton.visible = sharedView == null && view != null && choice == null && JournalPages.isOffer(view);
+        if (acceptButton.visible)
+            acceptButton.setMessage(Component.translatable(view.dyn().joinable() ? "frontier_quests.gui.join" : "frontier_quests.gui.accept"));
         deliverButton.visible = buttons && JournalPages.handedInHere(view);
         if (deliverButton.visible) {
             deliverButton.setMessage(Component.translatable(JournalPages.hasDelivery(view) ? "frontier_quests.gui.deliver" : "frontier_quests.gui.complete"));
             deliverButton.active = JournalPages.canHandIn(view);
         }
+        goAheadButton.visible = buttons && view.dyn().canGoAhead();
         if (buttons) {
             boolean pinned = ClientJournal.isPinned(view.id());
             pinButton.setMessage(Component.translatable(pinned ? "frontier_quests.gui.unpin" : "frontier_quests.gui.pin"));
@@ -341,11 +350,11 @@ public class JournalScreen extends JournalPageScreen {
         }
         if (blocking != null)       // a fine to pay: none of the quest buttons
             shareButton.visible = pinButton.visible = abandonButton.visible = checkmarkButton.visible
-                    = acceptButton.visible = deliverButton.visible = false;
+                    = acceptButton.visible = deliverButton.visible = goAheadButton.visible = false;
         // the buttons that are there share the row under the page, Abandon last; no row when none is
         ScrollList list = page.list();
         int x = pageX;
-        List<Button> row = Stream.of(acceptButton, deliverButton, checkmarkButton, abandonButton).filter(b -> b.visible).toList();
+        List<Button> row = Stream.of(acceptButton, deliverButton, checkmarkButton, goAheadButton, abandonButton).filter(b -> b.visible).toList();
         for (int i = 0; i < row.size(); i++) {
             int width = (list.width() - (row.size() - 1) * 3) / row.size();
             row.get(i).setX(x + i * (width + 3));
@@ -397,6 +406,13 @@ public class JournalScreen extends JournalPageScreen {
 
     // --- buttons ---
 
+    /** The accept button: a companion's quest is joined, an offer of a giver of the journal accepted. */
+    private void accept() {
+        QuestView view = selectedQuest == null ? null : view(selectedQuest);
+        if (view != null)
+            send(view.dyn().joinable() ? JournalPackets.ActionKind.JOIN : JournalPackets.ActionKind.ACCEPT, selectedQuest);
+    }
+
     private static void send(JournalPackets.ActionKind kind, @Nullable String questId) {
         if (questId != null)
             PacketDistributor.sendToServer(new JournalPackets.Action(kind, questId));
@@ -438,6 +454,20 @@ public class JournalScreen extends JournalPageScreen {
                 PacketDistributor.sendToServer(new JournalPackets.Action(JournalPackets.ActionKind.ABANDON, id));
         }, Component.translatable("frontier_quests.gui.abandon.title"),
                 Component.translatable("frontier_quests.gui.abandon.message", title)));
+    }
+
+    /** Asks before going on without those missing, by name: it holds for everybody until the chapter ends. */
+    private void confirmGoAhead() {
+        QuestView view = selectedQuest == null ? null : view(selectedQuest);
+        if (view == null || minecraft == null)
+            return;
+        String id = view.id();
+        minecraft.setScreen(new ConfirmScreen(yes -> {
+            minecraft.setScreen(this);
+            if (yes)
+                send(JournalPackets.ActionKind.GO_AHEAD, id);
+        }, Component.translatable("frontier_quests.gui.go_ahead.title"),
+                Component.translatable("frontier_quests.gui.go_ahead.message", String.join(", ", view.dyn().waiting()))));
     }
 
     // --- input ---

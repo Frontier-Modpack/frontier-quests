@@ -8,6 +8,7 @@ import dev.carb.frontierquests.api.task.CounterTask;
 import dev.carb.frontierquests.api.task.SiteTask;
 import dev.carb.frontierquests.quest.QuestBook;
 import dev.carb.frontierquests.quest.Quests;
+import dev.carb.frontierquests.runtime.Together;
 import dev.carb.frontierquests.api.quest.Requirement;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -59,7 +60,7 @@ final class GiverOffers {
      * {@link OfferLines#onePerGiver} (one in front, or one choice, the others held) and {@link SideLimit} (all held at the
      * limit in all; a giver's held while the player has as many of that giver's under way as the limit for each giver
      * allows). A {@code together} quest
-     * another player took stays in front whatever the limits: it waits for everybody.
+     * another player took stays in front whatever the limits while it waits for everybody ({@link #awaited}).
      * <p>
      * The works of a mine whose claim is registered ({@link #worksWaiting}) go before the giver's other offers and nothing
      * but the turn of the story holds them back.
@@ -91,13 +92,13 @@ final class GiverOffers {
         StoryOffers.View story = StoryOffers.of(server, prog, player);
         Predicate<Quest> mission = quest -> story.missions().contains(quest.id());
         Predicate<Quest> storyHeld = quest -> story.held().contains(quest.id());
-        Predicate<Quest> side = quest -> side(story, prog, player, quest, activeIds);
+        Predicate<Quest> side = quest -> side(server, story, prog, player, quest, activeIds);
         boolean onePerGiver = story.story() && OfferLines.onePerGiver();
         boolean sideFull = story.sideFull();
         Set<String> choices = choices(prog, player, out, busyLines);
         boolean sideChoice = onePerGiver && out.stream().anyMatch(q -> choices.contains(q.id()) && side.test(q));
         Set<String> laterInLine = OfferLines.onePerLine()
-                ? laterInLine(prog, player, out, busyLines, choices, active, mission.or(storyHeld)) : Set.of();
+                ? laterInLine(server, prog, player, out, busyLines, choices, active, mission.or(storyHeld)) : Set.of();
         QuestBook book = Quests.book();
         OfferLimit.Split<Quest> split = OfferLimit.split(out, new OfferLimit.Rules<>() {
             @Override
@@ -107,7 +108,7 @@ final class GiverOffers {
 
             @Override
             public boolean alwaysShown(Quest quest) {
-                return mission.test(quest) || quest.together() && takenByAnother(prog, player, quest);
+                return mission.test(quest) || awaited(server, prog, player, quest);
             }
 
             @Override
@@ -139,7 +140,7 @@ final class GiverOffers {
 
             @Override
             public long unlockDay(Quest quest) {
-                return QuestAvailability.unlockDay(prog, player, quest);
+                return QuestAvailability.unlockDay(server, prog, player, quest);
             }
 
             @Override
@@ -162,10 +163,11 @@ final class GiverOffers {
      * not a part of a quest under way and not a {@code together} quest another player took; repeatables and events are
      * not new offers at all.
      */
-    private static boolean side(StoryOffers.View story, QuestProgress prog, UUID player, Quest quest, Set<String> activeIds) {
+    private static boolean side(MinecraftServer server, StoryOffers.View story, QuestProgress prog, UUID player, Quest quest,
+                                Set<String> activeIds) {
         return story.story() && isNewOffer(prog, player, quest) && !story.missions().contains(quest.id())
                 && !(!story.inStory() && quest.main()) && !quest.collection() && !partOfActive(quest, activeIds)
-                && !(quest.together() && takenByAnother(prog, player, quest));
+                && !awaited(server, prog, player, quest);
     }
 
     /**
@@ -211,7 +213,8 @@ final class GiverOffers {
      * albums that have nothing to do with each other), the parts of a quest under way ({@code requires "<it>@active"}),
      * which come with it, and the quests of the story ({@code story}: the missions and the steps that wait their turn).
      */
-    private static Set<String> laterInLine(QuestProgress prog, UUID player, List<Quest> offered, Set<ResourceLocation> busyLines,
+    private static Set<String> laterInLine(MinecraftServer server, QuestProgress prog, UUID player, List<Quest> offered,
+                                           Set<ResourceLocation> busyLines,
                                            Set<String> choices, List<Quest> active, Predicate<Quest> story) {
         Set<String> activeIds = new HashSet<>();
         for (Quest quest : active)
@@ -224,7 +227,7 @@ final class GiverOffers {
                     || partOfActive(quest, activeIds) || story.test(quest))
                 continue;
             counted.add(quest);
-            int rank = worksWaiting(prog, quest) ? -1 : (quest.together() && takenByAnother(prog, player, quest) ? 0 : 2) + (quest.main() ? 0 : 1);
+            int rank = worksWaiting(prog, quest) ? -1 : (awaited(server, prog, player, quest) ? 0 : 2) + (quest.main() ? 0 : 1);
             Integer best = firstRank.get(quest.line());
             if (best == null || rank < best) {          // a tie keeps the earlier one: the book's order
                 firstRank.put(quest.line(), rank);
@@ -278,6 +281,11 @@ final class GiverOffers {
         return false;
     }
 
+    /** Whether the others wait for this player to take the quest: another player took it and it waits for everybody. */
+    static boolean awaited(MinecraftServer server, QuestProgress prog, UUID player, Quest quest) {
+        return Together.waits(server, quest) && takenByAnother(prog, player, quest);
+    }
+
     /**
      * Whether an OFFERED quest counts in the limit of the offers: one the player never took, which is not a
      * repeatable (the daily jobs), not tied to a scheduled event ({@code event}: it must be taken before the day comes)
@@ -294,7 +302,7 @@ final class GiverOffers {
         QuestProgress prog = QuestProgress.get(player.server);
         if (QuestAvailability.status(player.server, prog, player.getUUID(), quest, player) != QuestStatus.OFFERED)
             return -1;
-        return Math.max(0, QuestAvailability.unlockDay(prog, player.getUUID(), quest));
+        return Math.max(0, QuestAvailability.unlockDay(player.server, prog, player.getUUID(), quest));
     }
 
     /** Whether the quest is OFFERED and its giver shows it to the player now, in front (not waiting, not held). */
@@ -302,6 +310,17 @@ final class GiverOffers {
         QuestProgress prog = QuestProgress.get(player.server);
         return QuestAvailability.status(player.server, prog, player.getUUID(), quest, player) == QuestStatus.OFFERED
                 && shownByGiver(player.server, prog, player.getUUID(), player, quest);
+    }
+
+    /**
+     * Whether a shared quest a companion has under way can be joined: while everybody goes on together, an offer in front
+     * like any other; when each player follows their own story, whatever the companions' progress opens.
+     */
+    static boolean joinableNow(ServerPlayer player, Quest quest) {
+        if (!Together.separate(player.server))
+            return offeredNow(player, quest);
+        return QuestAvailability.status(player.server, QuestProgress.get(player.server), player.getUUID(), quest, player, true)
+                == QuestStatus.OFFERED;
     }
 
     /** See {@link QuestStates#reachableNow}. */

@@ -198,6 +198,9 @@ journal shows them.
 | `madeByHand(player, stack)` | Reports items made by hand, for `made_by_self`. |
 | `isUnlocked(player, item)` | Whether an `unlock` reward opened the item. |
 | `everybodyOnBoard(server, trigger)`, `onBoard(player, trigger)` | Whether a `together` quest still waits for somebody. |
+| `waitingFor(server, questId)`, `waitingFor(server, trigger)` | The active players still waited for; empty when nobody is. |
+| `playMode(server)`, `playModeChosen(server)`, `setPlayMode(server, mode)` | The [mode of the world](quests.md#the-two-modes-of-a-world), and whether somebody chose it. |
+| `canGoAhead(player, questId)`, `goAhead(player, questId)` | Going ahead without those missing, in a chapter with `waits_for_all`. |
 | `pooledRemaining`, `pooledDeliver` | What shared deliveries still need, and adding items to them (a delivery crate, say). |
 | `worldChanged(server)` | A world change is in place: quests with `requires_change` are looked at again. See `TownChangeState.provide`. |
 | `albumToShow`, `showAlbum`, `isAlbumPage` | The full [collection](journal.md#collections) pages a giver can close. |
@@ -255,6 +258,7 @@ The engine posts these on `NeoForge.EVENT_BUS` (package `api.event`):
 | `QuestItemRewardEvent` | Just before each item stack of a reward goes to the player. |
 | `QuestAvailabilityEvent` | A cancellable query: cancel it to keep an unaccepted quest locked for a player (extra availability rules). |
 | `ChapterOpenedEvent` | A player reached a new chapter of the story (`getNumber()`, `getChapter()`; the player may be null if offline). |
+| `WaitingChangedEvent` | The shared quests may wait for other players than before: the mode of the world changed, or a player went ahead without those missing. Ask `everybodyOnBoard` again here. |
 | `PooledDeliveryChangedEvent` | A shared delivery changed (package `api`, not `api.event`). |
 | `DepositHarvestedEvent` | Fired **by you** (through the NeoForge bus) when a player harvests from a persistent deposit; quests listen to it. |
 

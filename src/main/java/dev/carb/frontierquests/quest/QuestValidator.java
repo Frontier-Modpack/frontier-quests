@@ -183,6 +183,10 @@ public final class QuestValidator {
         if (index.story().isEmpty())
             return issues;
         for (int c = 0; c < index.chapterCount(); c++)
+            if (index.story().chapters().get(c).waitsForAll()
+                    && index.questsOf(c).stream().map(book::quest).noneMatch(Quest::together))
+                issues.add(ValidationIssue.warn("story chapter " + c, "'waits_for_all' does nothing: no quest of its missions is together"));
+        for (int c = 0; c < index.chapterCount(); c++)
             for (String giver : index.story().chapters().get(c).opens())
                 if (!book.givers().contains(giver) && !Givers.isExpected(giver)
                         && (knownGiver == null || !knownGiver.test(giver)))

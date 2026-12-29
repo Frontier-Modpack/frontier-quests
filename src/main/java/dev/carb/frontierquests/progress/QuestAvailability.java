@@ -7,6 +7,7 @@ import dev.carb.frontierquests.quest.QuestBook;
 import dev.carb.frontierquests.quest.Quests;
 import dev.carb.frontierquests.api.quest.Repeat;
 import dev.carb.frontierquests.api.quest.Requirement;
+import dev.carb.frontierquests.runtime.Together;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.server.MinecraftServer;
@@ -34,6 +35,15 @@ final class QuestAvailability {
     /** {@code entity}: the player when online, handed to the {@link QuestAvailabilityEvent} of other mods. */
     static QuestStatus status(MinecraftServer server, QuestProgress prog, UUID player, Quest quest,
                               @Nullable ServerPlayer entity) {
+        return status(server, prog, player, quest, entity, Together.sharesProgress(server, quest));
+    }
+
+    /**
+     * {@code shared}: whether anybody's progress counts for the requirements and the chapter ({@link
+     * Together#sharesProgress}). A companion's quest is joined with it true in both modes ({@link GiverOffers#joinableNow}).
+     */
+    static QuestStatus status(MinecraftServer server, QuestProgress prog, UUID player, Quest quest,
+                              @Nullable ServerPlayer entity, boolean shared) {
         QuestState state = prog.state(player, quest.id());
         if (state != null) {
             if (state.isActive())
@@ -42,12 +52,12 @@ final class QuestAvailability {
                 return QuestStatus.COMPLETED;
             // a repeatable whose repeat allows it is offered again, like a new quest
             return givenByNpc(quest) && repeatAllows(server, quest, state)
-                    && requirementsMet(server, prog, player, quest, entity) ? QuestStatus.OFFERED : QuestStatus.COMPLETED;
+                    && requirementsMet(server, prog, player, quest, entity, shared) ? QuestStatus.OFFERED : QuestStatus.COMPLETED;
         }
         // one_at_a_time: somebody else has it, or did it and its repeat is not over
         if (OneAtATime.closedByOthers(server, prog, player, quest))
             return QuestStatus.LOCKED;
-        return givenByNpc(quest) && requirementsMet(server, prog, player, quest, entity) ? QuestStatus.OFFERED : QuestStatus.LOCKED;
+        return givenByNpc(quest) && requirementsMet(server, prog, player, quest, entity, shared) ? QuestStatus.OFFERED : QuestStatus.LOCKED;
     }
 
     /** Whether one player's state of a required quest meets the requirement (completed, taken, or a task done). */
@@ -65,14 +75,14 @@ final class QuestAvailability {
         return quest.giver().isPresent() && !quest.hasStart() && !quest.fixed() && !quest.hidden() && !quest.collection();
     }
 
-    /** See {@link QuestStates#requirementsMet(ServerPlayer, Quest)}. */
+    /** See {@link QuestStates#requirementsMet(ServerPlayer, Quest)}; {@code shared} as in {@link #status}. */
     static boolean requirementsMet(MinecraftServer server, QuestProgress prog, UUID player, Quest quest,
-                                   @Nullable ServerPlayer entity) {
+                                   @Nullable ServerPlayer entity, boolean shared) {
         // The book's own rules first: they are cheap and close most quests. Then the chapters of the story (a cached
         // chapter per player and map lookups). The rules of other mods (an event with its listeners) are asked only for
         // a quest that is otherwise open; this runs for every quest of the book at each journal sync.
-        return !excluded(prog, player, quest) && requiredQuestsMet(prog, player, quest) && changesPlaced(server, quest)
-                && StoryProgress.open(prog, player, quest)
+        return !excluded(prog, player, quest) && requiredQuestsMet(prog, player, quest, shared) && changesPlaced(server, quest)
+                && StoryProgress.open(prog, player, quest, shared)
                 && !NeoForge.EVENT_BUS.post(new QuestAvailabilityEvent(server, player, quest, entity)).isCanceled();
     }
 
@@ -85,19 +95,19 @@ final class QuestAvailability {
     }
 
     /** {@code requires} as its mode says (all of them, or any one), and at least one of {@code requires_any}. */
-    private static boolean requiredQuestsMet(QuestProgress prog, UUID player, Quest quest) {
+    private static boolean requiredQuestsMet(QuestProgress prog, UUID player, Quest quest, boolean shared) {
         QuestBook book = Quests.book();
         if (!quest.requires().isEmpty()
-                && !requirementsHold(prog, player, quest, book.required(quest), quest.requiresMode() == Quest.RequiresMode.ANY))
+                && !requirementsHold(prog, player, quest, book.required(quest), quest.requiresMode() == Quest.RequiresMode.ANY, shared))
             return false;
-        return quest.requiresAny().isEmpty() || requirementsHold(prog, player, quest, book.requiredAny(quest), true);
+        return quest.requiresAny().isEmpty() || requirementsHold(prog, player, quest, book.requiredAny(quest), true, shared);
     }
 
     /** Whether all the requirements hold, or with {@code any} at least one of them. A malformed one never holds. */
     private static boolean requirementsHold(QuestProgress prog, UUID player, Quest quest, List<QuestBook.Required> list,
-                                            boolean any) {
+                                            boolean any, boolean shared) {
         for (QuestBook.Required needed : list) {
-            boolean done = requirementHolds(prog, player, quest, needed);
+            boolean done = requirementHolds(prog, player, quest, needed, shared);
             if (done && any)
                 return true;
             if (!done && !any)
@@ -106,19 +116,27 @@ final class QuestAvailability {
         return !any;
     }
 
-    /** One requirement: by the player, or for a quest of the town ({@link Quest#townQuest}) by anybody (the town's progress counts). */
-    static boolean requirementHolds(QuestProgress prog, UUID player, Quest quest, QuestBook.Required needed) {
+    /** One requirement: by the player, or by anybody when the progress is {@code shared} (the town's progress counts). */
+    static boolean requirementHolds(QuestProgress prog, UUID player, Quest quest, QuestBook.Required needed, boolean shared) {
         Requirement requirement = needed.requirement();
         Quest required = needed.quest();
         if (requirement == null || required == null)   // malformed, or a quest the book does not have
             return false;
         if (met(prog.state(player, required.id()), required, requirement))
             return true;
-        if (quest.townQuest())
+        if (anybodyCounts(quest, required, shared))
             for (UUID other : prog.ownerIds())
                 if (met(prog.state(other, required.id()), required, requirement))
                     return true;
         return false;
+    }
+
+    /**
+     * Whether anybody may have met this requirement: the progress is shared, or a {@code together} quest requires one done
+     * by one player at a time, which is closed for the others once somebody did it.
+     */
+    private static boolean anybodyCounts(Quest quest, Quest required, boolean shared) {
+        return shared || quest.together() && required.oneAtATime();
     }
 
     /**
@@ -158,24 +176,26 @@ final class QuestAvailability {
     /**
      * The game day a quest was unlocked for the player, from the days its required quests were finished (kept in their
      * state): the last of {@code requires} (the first one, when any of them will do) and the first of {@code requires_any}.
-     * For a quest of the town a requirement counts from the first player who met it. -1 when nothing keeps a day: no
+     * Where anybody's progress counts, a requirement counts from the first player who met it. -1 when nothing keeps a day: no
      * requirement, or only ones met by taking a quest or doing one of its tasks. Nothing new is saved.
      */
-    static long unlockDay(QuestProgress prog, UUID player, Quest quest) {
+    static long unlockDay(MinecraftServer server, QuestProgress prog, UUID player, Quest quest) {
+        boolean shared = Together.sharesProgress(server, quest);
         QuestBook book = Quests.book();
         long day = -1;
         if (!quest.requires().isEmpty())
-            day = Math.max(day, dayMet(prog, player, quest, book.required(quest), quest.requiresMode() == Quest.RequiresMode.ANY));
+            day = Math.max(day, dayMet(prog, player, quest, book.required(quest), quest.requiresMode() == Quest.RequiresMode.ANY, shared));
         if (!quest.requiresAny().isEmpty())
-            day = Math.max(day, dayMet(prog, player, quest, book.requiredAny(quest), true));
+            day = Math.max(day, dayMet(prog, player, quest, book.requiredAny(quest), true, shared));
         return day;
     }
 
     /** The day a list of requirements came to hold: the last one met, or with {@code any} the first one. */
-    private static long dayMet(QuestProgress prog, UUID player, Quest quest, List<QuestBook.Required> list, boolean any) {
+    private static long dayMet(QuestProgress prog, UUID player, Quest quest, List<QuestBook.Required> list, boolean any,
+                               boolean shared) {
         long out = NOT_MET;
         for (QuestBook.Required needed : list) {
-            long day = requirementDay(prog, player, quest, needed);
+            long day = requirementDay(prog, player, quest, needed, shared);
             if (day != NOT_MET && (out == NOT_MET || (any ? day < out : day > out)))
                 out = day;
         }
@@ -183,16 +203,16 @@ final class QuestAvailability {
     }
 
     /**
-     * The day one requirement was met by the player (for a quest of the town by the first player who met it), -1 if
+     * The day one requirement was met by the player (by the first player who met it, where anybody's progress counts), -1 if
      * it holds without a day, {@link #NOT_MET} if it does not hold.
      */
-    private static long requirementDay(QuestProgress prog, UUID player, Quest quest, QuestBook.Required needed) {
+    private static long requirementDay(QuestProgress prog, UUID player, Quest quest, QuestBook.Required needed, boolean shared) {
         Requirement requirement = needed.requirement();
         Quest required = needed.quest();
         if (requirement == null || required == null)
             return NOT_MET;
         long best = metOn(prog.state(player, required.id()), required, requirement);
-        if (quest.townQuest())
+        if (anybodyCounts(quest, required, shared))
             for (UUID other : prog.ownerIds()) {
                 long day = metOn(prog.state(other, required.id()), required, requirement);
                 if (day != NOT_MET && (best == NOT_MET || day < best))

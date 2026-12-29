@@ -2,6 +2,7 @@ package dev.carb.frontierquests.api.testing;
 
 import com.google.gson.JsonElement;
 import com.mojang.serialization.DynamicOps;
+import dev.carb.frontierquests.api.PlayMode;
 import dev.carb.frontierquests.api.quest.AbandonResult;
 import dev.carb.frontierquests.api.quest.AcceptResult;
 import dev.carb.frontierquests.api.quest.CompleteResult;
@@ -18,11 +19,13 @@ import dev.carb.frontierquests.quest.Quests;
 import dev.carb.frontierquests.runtime.Colony;
 import dev.carb.frontierquests.runtime.QuestRuntime;
 import dev.carb.frontierquests.runtime.WorldActionTasks;
+import dev.carb.frontierquests.runtime.WorldMode;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -104,6 +107,24 @@ public final class QuestTesting {
     /** Forgets the shared delivery totals of a quest ({@code pooled} tasks), so a test starts from nothing. */
     public static void clearPool(MinecraftServer server, String questId) {
         QuestProgress.get(server).pools().remove(questId);
+    }
+
+    // --- the mode of the world ---
+
+    /**
+     * Runs the test with the world in this mode, then puts back the mode it had, whether it was chosen and the chapters in
+     * which somebody went on without those missing. The other tests share the world: they never see the mode changed.
+     */
+    public static void withPlayMode(MinecraftServer server, PlayMode mode, Runnable test) {
+        WorldMode world = WorldMode.get(server);
+        CompoundTag before = world.save(new CompoundTag(), server.registryAccess());
+        try {
+            WorldMode.choose(server, mode);
+            test.run();
+        } finally {
+            world.read(before);
+            QuestStates.refreshOffers(server);
+        }
     }
 
     // --- the colony roster ---
