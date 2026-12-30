@@ -6,6 +6,7 @@ import java.util.List;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -25,4 +26,12 @@ public interface ItemPredicate {
 
     /** Whether the stack passes; called on both sides, never with an empty stack. */
     boolean test(ItemStack stack);
+
+    /**
+     * The name of the item asked for with this condition said along with it ("Large Trout"), for the lines that name the
+     * item themselves; the plain name by default. A translatable text around {@code name} follows the reader's language.
+     */
+    default Component describe(Component name) {
+        return name;
+    }
 }

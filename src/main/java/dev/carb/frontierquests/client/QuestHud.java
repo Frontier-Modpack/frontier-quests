@@ -62,6 +62,9 @@ public final class QuestHud {
     /** Height of the "Journal" heading with its keys. */
     private static final int HEADER = TITLE_LINE + 3;
 
+    /** At the end of a delivery's line when the player has it all with him. */
+    private static final String TO_HAND_OVER = "▸";
+
     /**
      * One thing to do: its few words, the item drawn in front (or empty), "×12" still missing (or ""); {@code sub}: a
      * material still to bring to a site, set in under its task.
@@ -268,7 +271,7 @@ public final class QuestHud {
         g.pose().scale(TASK_SCALE, TASK_SCALE, 1f);
         g.drawString(font, task.text(), 0, 0, task.ready() ? Rows.GREEN : task.sub() ? 0xFFB8B0A0 : 0xFFE0E0E0, true);
         g.pose().popPose();
-        if (task.ready()) {
+        if (task.ready() && task.missing().isEmpty()) {
             g.pose().pushPose();
             g.pose().translate(WIDTH - 9 * TASK_SCALE, line + 1, 0);
             g.pose().scale(TASK_SCALE, TASK_SCALE, 1f);
@@ -278,7 +281,7 @@ public final class QuestHud {
             g.pose().pushPose();
             g.pose().translate(WIDTH - font.width(task.missing()) * TASK_SCALE, line + 1, 0);
             g.pose().scale(TASK_SCALE, TASK_SCALE, 1f);
-            g.drawString(font, task.missing(), 0, 0, 0xFFFFE9A8, true);
+            g.drawString(font, task.missing(), 0, 0, task.ready() ? Rows.GREEN : 0xFFFFE9A8, true);
             g.pose().popPose();
         }
     }
@@ -372,13 +375,14 @@ public final class QuestHud {
     /**
      * One task still to do. The words: the quest's own {@code hud} when the quest is that one task, else the task's
      * short line ({@link TaskInfo#hudLabel}). The count is what is still missing, never a "step 2 of 2"; a delivery
-     * whose items are all in the pockets shows green with a check (it only needs handing over).
+     * whose items are all in the pockets shows green with an arrow (it only needs handing over): never a check, which
+     * reads as handed over already.
      */
     private static TaskLine line(Font font, QuestInfo info, QuestView view, int i) {
         TaskInfo task = info.tasks().get(i);
         long left = task.target() - Math.min(CarriedProgress.shown(task, view.dyn().progress(i)), task.target());
         boolean ready = left <= 0;
-        String missing = ready || !task.showsCount() ? "" : "×" + Texts.number(left);
+        String missing = ready ? TO_HAND_OVER : !task.showsCount() ? "" : "×" + Texts.number(left);
         Component words = words(info, i);
         // the words are drawn at TASK_SCALE: what they may measure at full size is more than what is left of the line
         int room = Math.round((WIDTH - 6 - (task.icon().isEmpty() ? 0 : ICON)

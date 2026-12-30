@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.9
+
+- Quests with several deliveries to the same person show a line that is ticked once you have everything with you
+- Deliveries are ticked only when they have been handed over; one you already carry says it is ready, and the list on screen shows an arrow for it instead of a tick
+- Short lines of a delivery can say what else is asked of the item, such as its size (`ItemPredicate#describe`)
+
+Minecraft 1.21.1, NeoForge.
+
 ## 0.1.8
 
 - Shorter labels in the journal, in English and in Italian

@@ -12,6 +12,11 @@ import net.minecraft.client.Minecraft;
 final class CarriedProgress {
     private CarriedProgress() {}
 
+    /** Whether the player has all this delivery still asks for, though the giver has not got it yet. */
+    static boolean inHand(TaskInfo task, long delivered) {
+        return task.kind() == TaskInfo.Kind.DELIVER && delivered < task.target() && shown(task, delivered) >= task.target();
+    }
+
     static long shown(TaskInfo task, long delivered) {
         if (task.pooled() || task.kind() != TaskInfo.Kind.DELIVER || task.match().isEmpty() || delivered >= task.target())
             return delivered;

@@ -88,6 +88,13 @@ public record ItemMatcher(RegistryMatcher<Item> item, DataComponentPatch compone
         return true;
     }
 
+    /** The name of the item with what the predicates ask of it. */
+    public net.minecraft.network.chat.Component describe(net.minecraft.network.chat.Component name) {
+        for (ItemPredicate predicate : predicates)
+            name = predicate.describe(name);
+        return name;
+    }
+
     private static <T> boolean hasComponent(ItemStack stack, DataComponentType<T> type, Optional<?> wanted) {
         return wanted.isPresent() ? wanted.get().equals(stack.get(type)) : !stack.has(type);
     }

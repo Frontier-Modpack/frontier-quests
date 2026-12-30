@@ -150,6 +150,8 @@
   "frontier_quests.gui.answers": "Your answer",
   "frontier_quests.gui.hint.taken": "%s keeps the items",
   "frontier_quests.gui.hint.shown": "You keep the items",
+  "frontier_quests.gui.hint.in_hand": "Ready to hand over",
+  "frontier_quests.gui.gathered": "Have everything for %s with you",
   "frontier_quests.gui.status.active": "Active",
   "frontier_quests.gui.status.active_from": "Active, from %s",
   "frontier_quests.gui.status.offered": "Ready to accept",

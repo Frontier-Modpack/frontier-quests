@@ -214,7 +214,9 @@ public record TaskInfo(Kind kind, long target, Optional<String> title, ItemStack
         if (!aboutItems || icon.isEmpty())
             return Optional.empty();
         if (iconName.isEmpty())
-            return Optional.of(Markup.itemName(icon, 1, withIcon));
+            return Optional.of(match.isEmpty() || match.get().predicates().isEmpty() ? Markup.itemName(icon, 1, withIcon)
+                    : withIcon ? Component.empty().append(Markup.icon(icon)).append(described(Markup.itemName(icon, 1, false)))
+                    : described(Markup.itemName(icon, 1, false)));
         return Optional.of(withIcon ? Component.empty().append(Markup.icon(icon)).append(iconName.get()) : iconName.get());
     }
 
@@ -222,8 +224,13 @@ public record TaskInfo(Kind kind, long target, Optional<String> title, ItemStack
         // Tag objectives keep their group name; spawn eggs stand for creatures, not item references.
         if (!icon.isEmpty() && iconName.isEmpty() && kind != Kind.KILL && kind != Kind.ENTITY_AT
                 && (match.isEmpty() || !match.get().item().isTag()) && ctx.itemName(icon) != null)
-            return Markup.itemName(icon, 1, ctx);
-        return subject;
+            return described(Markup.itemName(icon, 1, ctx));
+        return described(subject);
+    }
+
+    /** With what the task asks of the item beyond its kind ("Large Trout"). */
+    private Component described(Component name) {
+        return match.isEmpty() ? name : match.get().describe(name);
     }
 
     private boolean counted() {

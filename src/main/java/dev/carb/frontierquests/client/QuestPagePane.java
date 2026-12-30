@@ -213,16 +213,19 @@ public final class QuestPagePane implements dev.carb.frontierquests.api.client.u
             for (int i = 0; i < shown; i++) {
                 final int index = i;
                 TaskInfo task = info.tasks().get(i);
+                if (dyn.status() == QuestStatus.ACTIVE)
+                    gathered(font, info, dyn, i, shown, w, onQuest, rows);
                 long have = dyn.status() == QuestStatus.ACTIVE ? CarriedProgress.shown(task, dyn.progress(i)) : dyn.progress(i);
-                boolean done = dyn.status() == QuestStatus.COMPLETED || have >= task.target();
+                boolean inHand = dyn.status() == QuestStatus.ACTIVE && CarriedProgress.inHand(task, dyn.progress(i));
+                boolean done = dyn.status() == QuestStatus.COMPLETED || have >= task.target() && !inHand;
                 String progress = task.showsCount() && dyn.status() == QuestStatus.ACTIVE
                         ? Texts.number(Math.min(have, task.target())) + " / " + Texts.number(task.target()) : null;
                 // the item's icon goes before its name in the text; a title that does not name it gets it in front
                 Component label = info.taskLabel(i, ctx);
                 ItemStack icon = Markup.hasIcon(label) ? ItemStack.EMPTY : task.icon();
-                rows.add(Rows.task(font, done, label, icon, task.iconName().orElse(null), progress, hint(task), w, onQuest, i == tickable ? () -> onCheckmark.accept(index) : null));
+                rows.add(Rows.task(font, done, label, icon, task.iconName().orElse(null), progress, inHand ? IN_HAND : hint(task), w, onQuest, i == tickable ? () -> onCheckmark.accept(index) : null));
                 boolean named = Markup.hasIcon(label);
-                if (!done && !named)        // the words do not name the item: its exact name under them
+                if (!done && !inHand && !named)        // the words do not name the item: its exact name under them
                     task.requiredItem(true).ifPresent(item -> rows.addAll(Rows.wrap(font, counted(item, task.target()), inner, 14, onQuest)));
                 if (info.together() && task.pooled() && !done)
                     rows.addAll(Rows.wrapWithSprite(font, TOGETHER_SPRITE, Component.translatable("frontier_quests.gui.pooled")
@@ -255,6 +258,37 @@ public final class QuestPagePane implements dev.carb.frontierquests.api.client.u
                     rows.addAll(Rows.wrap(font, Component.literal("+ ").append(reward.text()), inner, 4, null));
         }
         rows.add(Rows.spacer(4));
+    }
+
+    private static final Component IN_HAND = Component.translatable("frontier_quests.gui.hint.in_hand").withStyle(ChatFormatting.GREEN);
+
+    /**
+     * Before the first of several deliveries to the same giver, a line of its own that is ticked once the player has all
+     * the things with him: having them and handing them over are two steps. Shared goals and tasks still to come are left out.
+     */
+    private static void gathered(Font font, QuestInfo info, QuestDyn dyn, int first, int shown, int w,
+                                 @Nullable Consumer<String> onQuest, List<ScrollList.Row> rows) {
+        TaskInfo task = info.tasks().get(first);
+        if (info.sequence() || !toBring(task))
+            return;
+        int all = 0, had = 0;
+        for (int i = 0; i < shown; i++) {
+            TaskInfo other = info.tasks().get(i);
+            if (!toBring(other) || !other.npc().equals(task.npc()) || !other.orNpc().equals(task.orNpc()))
+                continue;
+            if (i < first)
+                return;
+            all++;
+            if (CarriedProgress.shown(other, dyn.progress(i)) >= other.target())
+                had++;
+        }
+        if (all > 1)
+            rows.add(Rows.task(font, had == all, Component.translatable("frontier_quests.gui.gathered", task.eitherNpc(ClientJournal::npc)),
+                    ItemStack.EMPTY, null, had + " / " + all, null, w, onQuest, null));
+    }
+
+    private static boolean toBring(TaskInfo task) {
+        return task.kind() == TaskInfo.Kind.DELIVER && !task.pooled() && task.match().isPresent();
     }
 
     /** «Name: “...”» in grey italics; the line's markup (bold, zone links) is read as in chat and the dialogue window. */
