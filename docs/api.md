@@ -237,6 +237,7 @@ quests.
 | `api.QuestItemSources` | Items a quest may count and take from other storage, such as a backpack. |
 | `api.RewardHold` | Holds an item reward back until the player has room for it, or sends it elsewhere. |
 | `api.JournalActions` | Buttons of your own on a quest's journal page, run on the server. |
+| `api.ChapterCardHold` | `holdWhile(busy)`, `release(player)`: keeps the chapter card back on the server, saved with the player, until something of yours is over. |
 | `api.HudLayout` | `rightTop(bottom)`: how far down your minimap reaches, so the pinned list starts below it. |
 | `api.client.JournalTabs` | [Journal tabs](journal.md#adding-a-tab). |
 | `api.client.JournalWheel` | A screen of yours when the player holds the journal key. |
@@ -257,7 +258,7 @@ The engine posts these on `NeoForge.EVENT_BUS` (package `api.event`):
 | `QuestProgressClearedEvent` | An abandon or admin reset cleared a player's state for a quest. |
 | `QuestItemRewardEvent` | Just before each item stack of a reward goes to the player. |
 | `QuestAvailabilityEvent` | A cancellable query: cancel it to keep an unaccepted quest locked for a player (extra availability rules). |
-| `ChapterOpenedEvent` | A player reached a new chapter of the story (`getNumber()`, `getChapter()`; the player may be null if offline). |
+| `ChapterOpenedEvent` | A player reached a new chapter of the story (`getNumber()`, `getChapter()`; the player may be null if offline). `isResumed()`: the chapter before was closed in an earlier version of the story, when it was the last one. |
 | `WaitingChangedEvent` | The shared quests may wait for other players than before: the mode of the world changed, or a player went ahead without those missing. Ask `everybodyOnBoard` again here. |
 | `PooledDeliveryChangedEvent` | A shared delivery changed (package `api`, not `api.event`). |
 | `DepositHarvestedEvent` | Fired **by you** (through the NeoForge bus) when a player harvests from a persistent deposit; quests listen to it. |

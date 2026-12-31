@@ -19,7 +19,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The chapter card: when the player reaches a chapter of the story, "Chapter 5" small and the chapter's title
  * large come up on a dark band across the upper third of the screen, as a chapter opens in a film. It fades in, stays,
- * fades out, with one far toll of a bell; the game goes on underneath and nothing has to be pressed.
+ * fades out, with one far toll of a bell; the game goes on underneath and nothing has to be pressed. Who closes the last
+ * chapter of a story that has more to come reads "The story goes on" large instead, with "in the next update" under it.
  * <p>
  * It waits for a quiet screen: no screen open (dialogue, journal, pause), no cutscene or whatever else another mod
  * registered ({@link dev.carb.frontierquests.api.client.ChapterCards}), the player in the world for a few seconds (a
@@ -129,22 +130,32 @@ public final class ChapterCard {
         int textAlpha = Math.round(alpha * 255);
         if (textAlpha < 5)          // the font draws an alpha under 4 fully opaque
             return;
-        Component header = card.number() == 0 ? Component.translatable("frontier_quests.card.prologue")
-                : Component.translatable("frontier_quests.card.chapter", card.number());
-        int headerY = middle - 24;
-        int headerW = font.width(header);
-        int gold = textAlpha << 24 | Rows.GOLD & 0xFFFFFF;
-        g.drawString(font, header, (w - headerW) / 2, headerY, gold, true);
-        int ruleY = headerY + font.lineHeight / 2 - 1;
-        int ruleColor = Math.round(textAlpha * 0.7f) << 24 | Rows.GOLD & 0xFFFFFF;
-        g.fill((w - headerW) / 2 - RULE_GAP - RULE, ruleY, (w - headerW) / 2 - RULE_GAP, ruleY + 1, ruleColor);
-        g.fill((w + headerW) / 2 + RULE_GAP, ruleY, (w + headerW) / 2 + RULE_GAP + RULE, ruleY + 1, ruleColor);
+        if (card.moreToCome()) {
+            large(g, font, Component.translatable("frontier_quests.card.more").getString(), middle - 20, textAlpha);
+            betweenRules(g, font, Component.translatable("frontier_quests.card.more.when"), middle + 11, textAlpha);
+            return;
+        }
+        betweenRules(g, font, card.number() == 0 ? Component.translatable("frontier_quests.card.prologue")
+                : Component.translatable("frontier_quests.card.chapter", card.number()), middle - 24, textAlpha);
+        large(g, font, Texts.translate(card.key(), card.title()), middle - 6, textAlpha);
+    }
 
-        String title = Texts.translate(card.key(), card.title());
-        int titleW = Math.max(1, font.width(title));
+    /** A small gold line in the middle of the screen, with a short rule on both sides. */
+    private static void betweenRules(GuiGraphics g, Font font, Component line, int y, int textAlpha) {
+        int w = g.guiWidth(), lineW = font.width(line);
+        g.drawString(font, line, (w - lineW) / 2, y, textAlpha << 24 | Rows.GOLD & 0xFFFFFF, true);
+        int ruleY = y + font.lineHeight / 2 - 1;
+        int ruleColor = Math.round(textAlpha * 0.7f) << 24 | Rows.GOLD & 0xFFFFFF;
+        g.fill((w - lineW) / 2 - RULE_GAP - RULE, ruleY, (w - lineW) / 2 - RULE_GAP, ruleY + 1, ruleColor);
+        g.fill((w + lineW) / 2 + RULE_GAP, ruleY, (w + lineW) / 2 + RULE_GAP + RULE, ruleY + 1, ruleColor);
+    }
+
+    /** The title, as large as the screen lets it be. */
+    private static void large(GuiGraphics g, Font font, String title, int y, int textAlpha) {
+        int w = g.guiWidth(), titleW = Math.max(1, font.width(title));
         float scale = Mth.clamp((w - 40f) / titleW, 1f, TITLE_SCALE);
         g.pose().pushPose();
-        g.pose().translate(w / 2f, middle - 6, 0);
+        g.pose().translate(w / 2f, y, 0);
         g.pose().scale(scale, scale, 1f);
         g.drawString(font, title, -titleW / 2, 0, textAlpha << 24 | TITLE_COLOR, true);
         g.pose().popPose();

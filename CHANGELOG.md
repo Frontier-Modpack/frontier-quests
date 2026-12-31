@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.10
+
+- New `more_to_come` field for the story file: who closes its last chapter reads on the chapter card that the story goes on in the next update
+- A player who had closed the last chapter and finds a longer story gets the card and the new quests of the next chapter, once, at the next login
+- The chapter card of a player who was offline when the chapter opened is shown at the next login
+- API: `ChapterCardHold` keeps the chapter card back until something of another mod is over, such as a scene; the card is saved with the player
+- API: `ChapterOpenedEvent#isResumed` and `Story#moreToCome`
+- Client and server must both run this version
+
+Minecraft 1.21.1, NeoForge.
+
 ## 0.1.9
 
 - Quests with several deliveries to the same person show a line that is ticked once you have everything with you

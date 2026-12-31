@@ -28,7 +28,7 @@ import dev.carb.frontierquests.api.quest.AbandonResult;
  */
 public final class QuestNet {
     /** Version of the payloads below; bump it when a payload changes. */
-    public static final String PROTOCOL = "26";
+    public static final String PROTOCOL = "27";
 
     private QuestNet() {}
 
@@ -64,13 +64,8 @@ public final class QuestNet {
             JournalSync.tick(e.getServer());
             OfferedToasts.tick(e.getServer());
         });
-        // a new chapter of the story: the chapter card on the screen of the player who reached it, if online; no chat line
-        bus.addListener(dev.carb.frontierquests.api.event.ChapterOpenedEvent.class, e -> {
-            ServerPlayer player = e.getServer().getPlayerList().getPlayer(e.getOwner());
-            if (player != null && e.getChapter() != null && Net.canReceive(player))
-                Net.send(player, new JournalPackets.ChapterToast(e.getNumber(),
-                        dev.carb.frontierquests.story.Stories.chapterKey(e.getChapter().id()), e.getChapter().title()));
-        });
+        // a new chapter of the story: the chapter card on the screen of the player who reached it; no chat line
+        bus.addListener(dev.carb.frontierquests.api.event.ChapterOpenedEvent.class, ChapterNotices::onOpened);
         bus.addListener(QuestOfferedEvent.class, e -> {
             var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
             if (server == null)
@@ -81,8 +76,10 @@ public final class QuestNet {
         });
         bus.addListener(QuestAcceptedEvent.class, e -> JoinNotices.onAccepted(e.getPlayer().server, e.getOwner(), e.getQuest()));
         bus.addListener(PlayerEvent.PlayerLoggedInEvent.class, e -> {
-            if (e.getEntity() instanceof ServerPlayer player)
+            if (e.getEntity() instanceof ServerPlayer player) {
                 JournalSync.onLogin(player);
+                ChapterNotices.release(player);
+            }
         });
         bus.addListener(PlayerEvent.PlayerLoggedOutEvent.class, e -> {
             if (e.getEntity() instanceof ServerPlayer player) {
@@ -93,6 +90,10 @@ public final class QuestNet {
         });
         // a /reload replaces the quest book: every journal is sent again
         bus.addListener(OnDatapackSyncEvent.class, e -> e.getRelevantPlayers().forEach(JournalSync::markDirty));
+        bus.addListener(OnDatapackSyncEvent.class, e -> {
+            if (e.getPlayer() == null)      // a /reload: what held a card back may be gone from the data
+                e.getPlayerList().getPlayers().forEach(ChapterNotices::release);
+        });
         bus.addListener(ServerStoppedEvent.class, e -> {
             JournalSync.reset();
             OfferedToasts.clear();

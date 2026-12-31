@@ -162,15 +162,21 @@ public final class JournalPackets {
     /**
      * Server → client: the player reached a new chapter of the story: its number and
      * its title, as a translation key with the English of the story file; shown as the chapter card
-     * ({@code client.ChapterCard}).
+     * ({@code client.ChapterCard}). {@code moreToCome}: he closed the last chapter written and the story goes on with an
+     * update; there is no title then.
      */
-    public record ChapterToast(int number, String key, String title) implements CustomPacketPayload {
+    public record ChapterToast(int number, String key, String title, boolean moreToCome) implements CustomPacketPayload {
         public static final Type<ChapterToast> TYPE = new Type<>(FrontierQuests.id("toast_chapter"));
         public static final StreamCodec<RegistryFriendlyByteBuf, ChapterToast> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, ChapterToast::number,
                 ByteBufCodecs.STRING_UTF8, ChapterToast::key,
                 ByteBufCodecs.STRING_UTF8, ChapterToast::title,
+                ByteBufCodecs.BOOL, ChapterToast::moreToCome,
                 ChapterToast::new);
+
+        static ChapterToast moreToCome(int number) {
+            return new ChapterToast(number, "", "", true);
+        }
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

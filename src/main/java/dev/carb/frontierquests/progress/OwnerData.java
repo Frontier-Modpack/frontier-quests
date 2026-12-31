@@ -40,6 +40,8 @@ public final class OwnerData {
      */
     String chapter = "";
     boolean chapterClosed;
+    /** The chapter card of the chapter reached has not been shown yet: something holds it back, or the player was offline. */
+    boolean chapterCardHeld;
     /**
      * The quests this player had completed when the story in chapters began for his data, kept for good: a character may tell once, in passing, what a hand-in line now says to those who had
      * already handed it over. Empty for players who began after it.
@@ -86,7 +88,7 @@ public final class OwnerData {
     boolean isEmpty() {
         return quests.isEmpty() && received.isEmpty() && unlocked.isEmpty() && handed.isEmpty() && made.isEmpty()
                 && chapter.isEmpty() && doneBeforeStory.isEmpty() && earnedAhead.isEmpty()
-                && dueGuides.isEmpty();
+                && dueGuides.isEmpty() && !chapterCardHeld;
     }
 
     CompoundTag save(HolderLookup.Provider registries) {
@@ -120,6 +122,8 @@ public final class OwnerData {
             if (chapterClosed)
                 tag.putBoolean("chapter_closed", true);
         }
+        if (chapterCardHeld)
+            tag.putBoolean("chapter_card_held", true);
         if (!doneBeforeStory.isEmpty()) {
             ListTag done = new ListTag();
             doneBeforeStory.forEach(id -> done.add(StringTag.valueOf(id)));
@@ -169,6 +173,7 @@ public final class OwnerData {
         }
         data.chapter = tag.getString("chapter");       // "" in data saved by older versions
         data.chapterClosed = tag.getBoolean("chapter_closed");
+        data.chapterCardHeld = tag.getBoolean("chapter_card_held");
         for (Tag t : tag.getList("done_before_story", Tag.TAG_STRING))      // absent in data saved by older versions
             data.doneBeforeStory.add(t.getAsString());
         CompoundTag ahead = tag.getCompound("earned_ahead");       // absent in data saved by older versions

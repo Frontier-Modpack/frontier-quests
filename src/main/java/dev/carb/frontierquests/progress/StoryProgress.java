@@ -35,7 +35,9 @@ import org.jetbrains.annotations.Nullable;
  * chapter up.</li>
  * <li><b>Reaching</b>: when every goal of the chapter reached is settled, the next chapter is reached, and so on. The
  * chapter never goes down; it is saved by its id ({@link OwnerData#chapter}). The check runs after a quest is finished
- * or taken (for a quest of the town, for every player), at each login and after each {@code /reload}.</li>
+ * or taken (for a quest of the town, for every player), at each login and after each {@code /reload}. Who had closed the
+ * last chapter written and finds a longer story ({@link #resumes}) reaches the next one when he is online, so
+ * he is told of it.</li>
  * <li><b>Gate</b> ({@link #open}, asked by {@link QuestAvailability#requirementsMet} before the rules of other mods):
  * a quest of a chapter after the one reached is closed (for a quest of the town it is enough that one player reached
  * it); a quest of a chapter reached, or of one passed and left behind, stays as its requirements say. A side quest
@@ -148,6 +150,12 @@ public final class StoryProgress {
         if (at == Story.NO_CHAPTER)
             return 0;               // a chapter taken out of the file (or renamed): worked out again from the prologue
         return Math.min(owner.chapterClosed ? at + 1 : at, index.chapterCount());
+    }
+
+    /** Whether the player had closed the last chapter written and the story has a chapter after it now, not told to him yet. */
+    static boolean resumes(StoryIndex index, @Nullable OwnerData owner) {
+        return owner != null && owner.chapterClosed && index.indexOf(owner.chapter) != Story.NO_CHAPTER
+                && reached(index, owner) < index.chapterCount();
     }
 
     /** Whether the quest is completed by the player or closed to him by a choice (see the class comment). */
@@ -327,7 +335,8 @@ public final class StoryProgress {
 
     /**
      * Brings one player to the chapter his quests reach; returns the chapters newly reached, in order, empty when none
-     * or when the move is silent: the chapter saved has left the file.
+     * or when the move is silent: the chapter saved has left the file. The first one of a player whose story goes on
+     * ({@link #resumes}) is the chapter after the one he had closed, returned once.
      */
     public static List<Integer> advance(QuestBook book, StoryIndex index, QuestProgress prog, UUID player) {
         int count = index.chapterCount();
@@ -335,18 +344,17 @@ public final class StoryProgress {
             return List.of();
         OwnerData data = prog.owner(player);
         boolean unknown = data != null && !data.chapter.isEmpty() && index.indexOf(data.chapter) == Story.NO_CHAPTER;
-        int from = reached(index, data), at = from;
-        while (at < count && openGoals(book, index, prog, player, at).isEmpty())
-            at++;
-        if (at == from && !unknown)
+        boolean resumed = resumes(index, data);
+        int from = reached(index, data), at = reachable(book, index, prog, player, from);
+        if (at == from && !unknown && !resumed)
             return List.of();
         store(prog.ownerOrCreate(player), index, at);
         prog.setDirty();
         forget();
-        if (unknown || at == from)
+        if (unknown)
             return List.of();
         List<Integer> opened = new ArrayList<>();
-        for (int c = from + 1; c <= at; c++)
+        for (int c = resumed ? from : from + 1; c <= at; c++)
             opened.add(c);
         return opened;
     }
@@ -387,7 +395,7 @@ public final class StoryProgress {
      * the players online are synced again when anybody moved (the quests of the town follow the highest chapter).
      */
     public static List<Event> advanceAll(MinecraftServer server, QuestProgress prog) {
-        return advance(server, prog, everybody(server, prog), null);
+        return advance(server, prog, everybody(server, prog), null, null);
     }
 
     /** Every stored player, and the players online who have nothing stored yet (a choice of the town moves them too). */
@@ -404,7 +412,7 @@ public final class StoryProgress {
      */
     static List<Event> afterChange(MinecraftServer server, QuestProgress prog, UUID owner, Quest quest, boolean ownerToldElsewhere) {
         return advance(server, prog, quest.townQuest() ? everybody(server, prog) : List.of(owner),
-                ownerToldElsewhere ? owner : null);
+                owner, ownerToldElsewhere ? owner : null);
     }
 
     /**
@@ -415,8 +423,11 @@ public final class StoryProgress {
      * own quests and the side quests of the givers it opens), as when his own quest closes the chapter: so a companion
      * moved on by a choice of the town made by somebody else gets the toasts of his chapter. {@code toldElsewhere}: the
      * player whose new quests the caller announces itself ({@link QuestTransitions#complete}), or null.
+     * {@code actor}: the player whose quest changed, or null. A player offline whose story goes on is left where he is
+     * until he comes in: the chapter that was not there when he left is told to him, once.
      */
-    private static List<Event> advance(MinecraftServer server, QuestProgress prog, List<UUID> owners, @Nullable UUID toldElsewhere) {
+    private static List<Event> advance(MinecraftServer server, QuestProgress prog, List<UUID> owners, @Nullable UUID actor,
+                                       @Nullable UUID toldElsewhere) {
         QuestBook book = Quests.book();
         StoryIndex index = book.story();
         if (index.chapterCount() == 0)
@@ -425,15 +436,21 @@ public final class StoryProgress {
         int townBefore = reachedByAnyone(prog);
         boolean moved = false;
         for (UUID owner : owners) {
+            ServerPlayer online = server.getPlayerList().getPlayer(owner);
+            boolean resumed = resumes(index, prog.owner(owner));
+            if (resumed && online == null && !owner.equals(actor))
+                continue;
             int before = reached(index, prog.owner(owner));
-            boolean tell = !owner.equals(toldElsewhere) && server.getPlayerList().getPlayer(owner) != null;
+            boolean tell = !owner.equals(toldElsewhere) && online != null;
             int target = tell ? reachable(book, index, prog, owner, before) : before;
-            List<Quest> candidates = target > before ? openedBetween(book, index, before, target) : List.of();
-            Map<String, OfferEvents.Offer> offeredBefore = OfferEvents.offers(server, prog, owner, candidates);
+            // the chapter a story goes on with is open already (reached counts it), but nobody has told him of its quests
+            int known = resumed ? before - 1 : before;
+            List<Quest> candidates = tell && target > known ? openedBetween(book, index, known, target) : List.of();
+            Map<String, OfferEvents.Offer> offeredBefore = resumed ? Map.of() : OfferEvents.offers(server, prog, owner, candidates);
             List<Integer> opened = advance(book, index, prog, owner);
             for (int chapter : opened) {
                 Chapter reachedNow = chapter < index.chapterCount() ? index.story().chapters().get(chapter) : null;
-                events.add(new ChapterOpenedEvent(server, owner, server.getPlayerList().getPlayer(owner), chapter, reachedNow));
+                events.add(new ChapterOpenedEvent(server, owner, online, chapter, reachedNow, resumed && chapter == before));
             }
             if (!opened.isEmpty())
                 OfferEvents.offers(server, prog, owner, candidates).forEach((id, offer) -> {
@@ -465,6 +482,22 @@ public final class StoryProgress {
                 }
         }
         return out;
+    }
+
+    // --- the chapter card kept for later (net/ChapterNotices) ---
+
+    /** Whether the card of the chapter reached still has to be shown to this player. */
+    public static boolean cardHeld(QuestProgress prog, UUID player) {
+        OwnerData data = prog.owner(player);
+        return data != null && data.chapterCardHeld;
+    }
+
+    /** Keeps the card of the chapter reached for later, saved with the player, or drops the mark once it is shown. */
+    public static void holdCard(QuestProgress prog, UUID player, boolean held) {
+        if (cardHeld(prog, player) == held)
+            return;
+        prog.ownerOrCreate(player).chapterCardHeld = held;
+        prog.setDirty();
     }
 
     /** Posts the events of {@link #advanceAll} or {@link #afterChange}. */

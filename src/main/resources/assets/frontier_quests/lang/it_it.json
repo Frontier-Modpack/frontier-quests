@@ -80,6 +80,8 @@
   "frontier_quests.toast.task": "Obiettivo raggiunto",
   "frontier_quests.card.chapter": "Capitolo %s",
   "frontier_quests.card.prologue": "Prologo",
+  "frontier_quests.card.more": "La storia continua",
+  "frontier_quests.card.more.when": "col prossimo aggiornamento",
   "frontier_quests.reward.xp": "%s punti esperienza",
   "frontier_quests.reward.levels": "%s livelli esperienza",
   "frontier_quests.reward.loot": "Una sorpresa",

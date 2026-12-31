@@ -56,6 +56,7 @@ namespaces have the file, the first in alphabetical order is used and the others
 | --- | --- | --- |
 | file | `chapters` | The chapters in order, counted from 0. |
 | file | `partial` | `true` while the story is still being written: the checks on the missing chapters are left out. Default `false`. |
+| file | `more_to_come` | `true` when the story goes on in a later version of the pack: who closes the last chapter sees a card that says so. Default `false`. |
 | chapter | `id`, `title` | Required; the id is unique in the story. |
 | chapter | `opens` | Givers whose side quests are offered from this chapter on. A giver is opened by one chapter only. The built-in `journal` is open from the start if no chapter names it; the [giver files](quests.md#giver-files) of a data pack must be opened like any other giver. |
 | chapter | `missions` | At least one. The player does them in any order. |
@@ -68,6 +69,8 @@ namespaces have the file, the first in alphabetical order is used and the others
   branches of a `requires_any` stay side quests.
 * When all missions of a chapter are done the next chapter opens: the player sees a card with its title and
   `ChapterOpenedEvent` is posted.
+* A player who had closed the last chapter reaches the next one as soon as the file has it: the card, the new quests and
+  the event come once, at the next login.
 * A quest outside the missions can wait for a chapter with its own `chapter` field.
 * `/fq story [player]` shows the chapter reached and what is still missing; `/fq story set <player> <chapter>` moves a
   player to a chapter (its number or id).
