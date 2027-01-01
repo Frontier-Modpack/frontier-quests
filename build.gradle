@@ -29,6 +29,8 @@ sourceSets {
     gametest {
         compileClasspath += sourceSets.main.output
         runtimeClasspath += sourceSets.main.output
+        // The example pack is loaded as it is by the game tests, so that it always works with this version.
+        resources.srcDir('examples/examplepack')
     }
 }
 
@@ -156,6 +158,13 @@ tasks.named('jar', Jar) {
     from(rootProject.file('LICENSE')) { into 'META-INF' }
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
+
+// The example pack as a zip for the release, with pack.mcmeta at its root: build/distributions/examplepack-<version>.zip.
+def examplePack = tasks.register('examplePack', Zip) {
+    from('examples/examplepack')
+    archiveBaseName = 'examplepack'
+}
+tasks.named('assemble') { dependsOn examplePack }
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'

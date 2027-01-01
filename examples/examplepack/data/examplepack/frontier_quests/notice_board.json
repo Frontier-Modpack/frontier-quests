@@ -1,0 +1,43 @@
+{
+  "title": "The Notice Board",
+  "giver": "notice_board",
+  "quests": [
+    {
+      "id": "notice_board/a_friend",
+      "title": "A Friend for the Camp",
+      "description": "The nights are quiet here. An animal that trusts you would be good company.",
+      "icon": "minecraft:bone",
+      "requires": [ "first_days/welcome" ],
+      "tasks": [
+        { "type": "trigger", "id": "examplepack:tamed_animal", "title": "Tame an animal", "hud": "Tame an animal", "icon": "minecraft:bone" }
+      ],
+      "rewards": [ { "type": "item", "item": "minecraft:lead", "count": 2 } ]
+    },
+    {
+      "id": "notice_board/sharp_eye",
+      "title": "A Sharp Eye",
+      "description": "Put up a target and show the camp how you shoot. Only the <hl>centre</hl> counts, and once could be luck: do it <hl>three times</hl>.",
+      "icon": "minecraft:target",
+      "requires": [ "notice_board/a_friend" ],
+      "on_accept": [
+        { "type": "item", "item": "minecraft:target" },
+        { "type": "command", "command": "scoreboard players set @s examplepack.bullseyes 0" }
+      ],
+      "tasks": [
+        { "type": "trigger", "id": "examplepack:three_bullseyes", "title": "Hit the centre of a target three times", "hud": "Hit the centre 3 times", "icon": "minecraft:target" }
+      ],
+      "rewards": [ { "type": "item", "item": "minecraft:spectral_arrow", "count": 16 } ]
+    },
+    {
+      "id": "notice_board/high_ground",
+      "title": "High Ground",
+      "description": "Somebody should look at the land from above. Climb a mountain until the trees are far below you.",
+      "icon": "minecraft:spyglass",
+      "requires": [ "notice_board/sharp_eye" ],
+      "tasks": [
+        { "type": "advancement", "advancement": "examplepack:objectives/high_ground", "title": "Climb a high mountain", "hud": "Climb a high mountain", "icon": "minecraft:spyglass" }
+      ],
+      "rewards": [ { "type": "item", "item": "minecraft:spyglass" } ]
+    }
+  ]
+}

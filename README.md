@@ -22,10 +22,12 @@ This page covers the basics. The full reference, with an example for every type,
 | --- | --- |
 | [Quests](docs/quests.md) | Every field of a quest line and of a quest, choices, repeats, shared quests |
 | [Tasks](docs/tasks.md) | Every task type with an example, conditions, item matchers |
+| [Objectives of your own](docs/objectives.md) | New objectives with a datapack alone (advancements and functions) or from a mod |
 | [Rewards](docs/rewards.md) | Every reward type with an example |
 | [Text](docs/text.md) | How to [change the texts and translate them](docs/text.md#translation), step by step; markup tags |
 | [The journal](docs/journal.md) | Story chapters, trades, collections, finds, extra tabs |
 | [API](docs/api.md) | For mod developers: new types, quest givers, hooks, events |
+| [Example pack](examples) | A small datapack to copy and change |
 
 On this page: [What it does](#what-it-does), [Loading quests](#loading-quests),
 [A complete minimal example](#a-complete-minimal-example), [With only a datapack](#with-only-a-datapack), [Commands](#commands),
@@ -163,7 +165,10 @@ and write `"giver": "notice_board"` in the quest or in the line. See [giver file
 The game itself tells the engine about [these tasks](docs/tasks.md): `biome`, `structure`, `dimension`, `advancement`,
 `stat`, `location`, `item`, `deliver`, `craft`, `kill`, `break_block`, `place_block`, `use_block`, `entity_at`, `quests` and
 `checkmark`. The tasks `talk`, `region`, `buy`, `sell`, `counter`, `restore` and `site` need a mod that reports them;
-`trigger` needs a mod or the command `/fq trigger`, which a data pack function or a command block can run.
+`trigger` needs a mod or the command `/fq trigger`, which a data pack function or a command block can run: this is how a
+datapack makes [objectives of its own](docs/objectives.md).
+
+There is a complete [example pack](examples) to copy into a world and change.
 
 A whole line for a pack with no other mod:
 

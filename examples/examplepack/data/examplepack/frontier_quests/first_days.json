@@ -1,0 +1,67 @@
+{
+  "title": "First Days",
+  "giver": "journal",
+  "choices": [
+    {
+      "id": "first_days/winter_plans",
+      "title": "Plans for the Winter",
+      "description": "The camp can fill its barn or its forge before the cold comes, but there is no time for both.",
+      "icon": "minecraft:campfire",
+      "quests": [ "first_days/full_barn", "first_days/hot_forge" ]
+    }
+  ],
+  "quests": [
+    {
+      "id": "first_days/welcome",
+      "title": "A New Camp",
+      "description": "Welcome, <player>. Nobody has lived here for a long time, so start with something to work on.\n\nPress <key:key.frontier_quests.open_journal> to come back to this page.",
+      "icon": "minecraft:campfire",
+      "giver": null,
+      "start": [ { "type": "join" } ],
+      "tasks": [
+        { "type": "craft", "item": "minecraft:crafting_table" },
+        { "type": "place_block", "block": "minecraft:campfire", "title": "Light a campfire", "hud": "Light a campfire" }
+      ],
+      "task_mode": "sequence",
+      "rewards": [ { "type": "item", "item": "minecraft:bread", "count": 4 } ]
+    },
+    {
+      "id": "first_days/into_the_trees",
+      "title": "Into the Trees",
+      "description": "The camp needs wood. Find a <hl>forest</hl> and bring back some logs.",
+      "icon": "minecraft:oak_log",
+      "requires": [ "first_days/welcome" ],
+      "deliver": {},
+      "tasks": [
+        { "type": "biome", "biome": "#minecraft:is_forest", "title": "Find a forest" },
+        { "type": "deliver", "item": "#minecraft:logs", "count": 16, "title": "Bring {count} logs" }
+      ],
+      "on_accept": [ { "type": "item", "item": "minecraft:stone_axe" } ],
+      "rewards": [ { "type": "xp", "amount": 30 } ]
+    },
+    {
+      "id": "first_days/full_barn",
+      "title": "A Full Barn",
+      "choice_label": "Fill the barn.",
+      "description": "Wheat keeps well and feeds everybody. Bring enough of it to fill the barn.",
+      "icon": "minecraft:wheat",
+      "requires": [ "first_days/into_the_trees" ],
+      "excludes": [ "first_days/hot_forge" ],
+      "deliver": {},
+      "tasks": [ { "type": "deliver", "item": "minecraft:wheat", "count": 32 } ],
+      "rewards": [ { "type": "item", "item": "minecraft:golden_carrot", "count": 8 } ]
+    },
+    {
+      "id": "first_days/hot_forge",
+      "title": "A Hot Forge",
+      "choice_label": "Light the forge.",
+      "description": "With iron we can mend every tool we have. Bring what you can dig out.",
+      "icon": "minecraft:iron_ingot",
+      "requires": [ "first_days/into_the_trees" ],
+      "excludes": [ "first_days/full_barn" ],
+      "deliver": {},
+      "tasks": [ { "type": "deliver", "item": "minecraft:iron_ingot", "count": 12 } ],
+      "rewards": [ { "type": "item", "item": "minecraft:shield" } ]
+    }
+  ]
+}

@@ -3,7 +3,8 @@
 [Back to the README](../README.md)
 
 Every task is an object with a `type` and the fields of that type. The built-in types are written short
-(`"type": "kill"`); types added by other mods carry their namespace (`"type": "mymod:train"`). Any task can also have
+(`"type": "kill"`); types added by other mods carry their namespace (`"type": "mymod:train"`). To make
+your own see [Objectives of your own](objectives.md). Any task can also have
 these **common fields**:
 
 | Field | Meaning |

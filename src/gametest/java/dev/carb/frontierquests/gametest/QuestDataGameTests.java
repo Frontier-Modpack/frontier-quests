@@ -84,7 +84,8 @@ public class QuestDataGameTests {
         for (String id : List.of("test_zbad/bad_task", "test_garbage/lost", "Test Broken/Bad Id"))
             helper.assertTrue(book.quest(id) == null, id + " should have been skipped");
         // every quest of the test files of this folder: adding one there changes this number
-        helper.assertValueEqual(book.questCount(), 414, "quests in the book, test fixtures included");
+        helper.assertValueEqual(book.lines().stream().filter(line -> line.id().getNamespace().equals(FrontierQuests.MODID))
+                .mapToInt(line -> line.quests().size()).sum(), 414, "quests in the book, test fixtures included");
         helper.succeed();
     }
 

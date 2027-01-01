@@ -1,0 +1,6 @@
+{
+  "criteria": {
+    "tamed": { "trigger": "minecraft:tame_animal" }
+  },
+  "rewards": { "function": "examplepack:objectives/tamed_animal" }
+}

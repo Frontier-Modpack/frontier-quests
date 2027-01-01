@@ -42,7 +42,8 @@ its namespace (`"examplepack:sneak"`). Only the server parses the JSON, so nothi
 predicates, which must be registered on **both sides** because carried counts use the same filter on the client.
 
 A **task type**: the record holds the definition; the engine does not know when to move your task's progress, so you
-do that yourself (here with `QuestProgressApi.setProgress`, offline-safe).
+do that yourself, with `FrontierQuestsApi#advance`. Give the task a `title` in the quest: without one the journal shows only
+the name of the type.
 
 ```java
 public record SneakTask(int seconds) implements TaskDef {
@@ -72,20 +73,16 @@ public record SneakTask(int seconds) implements TaskDef {
 // in the mod constructor
 QuestRegistries.TASKS.register(SneakTask.TYPE);
 
-// later, whenever the player has sneaked one more second
-void addSecond(ServerPlayer player) {
-    MinecraftServer server = player.server;
-    for (Quest quest : QuestLookup.quests())
-        for (int task = 0; task < quest.tasks().size(); task++)
-            if (quest.tasks().get(task).def() instanceof SneakTask
-                    && QuestProgressApi.taskOpen(server, player.getUUID(), quest, task))
-                QuestProgressApi.setProgress(server, player.getUUID(), quest, task,
-                        QuestProgressApi.progress(server, player.getUUID(), quest, task) + 1);
-}
+// later, whenever the player has sneaked one more second: cheap if the player has no such task open
+FrontierQuestsApi.get().advance(player, SneakTask.TYPE, task -> true, 1);
 ```
 
+In a quest: `{ "type": "examplepack:sneak", "seconds": 30, "title": "Sneak for thirty seconds" }`. The third argument of
+`advance` chooses which tasks move, by looking at their fields. For a player who is offline use
+`QuestProgressApi.setProgress`.
+
 (For anything that fits a named event or a counter, you do not need a type: fire `FrontierQuestsApi.get().trigger(player, "examplepack:visited_cave")`
-or `setCounter` / `addPlayerCounter`, and quests use the `trigger` and `counter` tasks.)
+or `setCounter` / `addPlayerCounter`, and quests use the `trigger` and `counter` tasks. With only a data pack, see [objectives of your own](objectives.md).)
 
 A **condition type** (used by `entity_at`) works the same way, with `ConditionDef#test(Entity)`:
 

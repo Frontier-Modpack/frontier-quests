@@ -1,0 +1,17 @@
+{
+  "title": "Every Day",
+  "giver": "notice_board",
+  "quests": [
+    {
+      "id": "daily/firewood",
+      "title": "Firewood",
+      "description": "The fire burns all night, every night. There is always a place for more coal.",
+      "icon": "minecraft:charcoal",
+      "requires": [ "first_days/into_the_trees" ],
+      "repeat": { "reset": "daily" },
+      "deliver": {},
+      "tasks": [ { "type": "deliver", "item": "#minecraft:coals", "count": 8, "title": "Bring {count} coal or charcoal" } ],
+      "rewards": [ { "type": "item", "item": "minecraft:emerald" } ]
+    }
+  ]
+}
